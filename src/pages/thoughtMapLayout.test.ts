@@ -26,7 +26,19 @@ function assertNoNodeOrLabelOverlaps(nodes: GraphNode[], minPadding = 6) {
 describe('Thought Map circular-node layout & non-clipping labels', () => {
   const notStarted = () => 'not_started' as const;
 
-  it('guarantees zero circle/label overlaps with Unit 3 expanded (default view)', () => {
+  it('guarantees zero circle/label overlaps in clean initial overview (no units pre-expanded)', () => {
+    const { nodes } = computeThoughtMapLayout({
+      courseFilter: 'all',
+      unitFilter: 'all',
+      query: '',
+      expandedUnits: new Set(),
+      getLabStatus: notStarted,
+    });
+    expect(nodes).toHaveLength(17); // 2 course hubs + 15 units
+    assertNoNodeOrLabelOverlaps(nodes, 6);
+  });
+
+  it('guarantees zero circle/label overlaps with Unit 3 expanded', () => {
     const { nodes } = computeThoughtMapLayout({
       courseFilter: 'all',
       unitFilter: 'all',

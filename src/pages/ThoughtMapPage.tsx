@@ -69,7 +69,7 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
   const [courseFilter, setCourseFilter] = useState<'all' | CourseId>(initialCourseFilter);
   const [unitFilter, setUnitFilter] = useState<number | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [expandedUnits, setExpandedUnits] = useState<Set<number>>(() => new Set([3]));
+  const [expandedUnits, setExpandedUnits] = useState<Set<number>>(() => new Set());
   const [showConceptLinks, setShowConceptLinks] = useState(true);
   const [hoveredNode, setHoveredNode] = useState<GraphNode | null>(null);
   const [hoveredEdge, setHoveredEdge] = useState<GraphEdge | null>(null);

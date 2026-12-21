@@ -17,7 +17,7 @@ function parseLocation(): AppRoute {
   }
   if (path.startsWith('/lab/')) {
     const labId = path.replace('/lab/', '').split('/')[0];
-    return { view: 'lab', labId: labId || 'lab-3-1' };
+    return { view: 'lab', labId: labId || 'lab-1-1' };
   }
   if (path.startsWith('/audit')) {
     return { view: 'audit' };
