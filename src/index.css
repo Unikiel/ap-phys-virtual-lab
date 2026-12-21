@@ -1,0 +1,102 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@layer base {
+  :root {
+    --bg-canvas: #0D1117;
+    --bg-surface: #151B23;
+    --bg-elevated: #1B2330;
+    --border-subtle: #242E3D;
+    --border-strong: #334155;
+    --text-primary: #EEF2F7;
+    --text-secondary: #A6B4C8;
+    --text-muted: #7B8BA1;
+    --accent-ap1: #38BDF8;
+    --accent-ap2: #F59E0B;
+  }
+
+  html.light {
+    --bg-canvas: #F4F6F9;
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #EEF2F6;
+    --border-subtle: #D8E0EA;
+    --border-strong: #B8C5D6;
+    --text-primary: #0F172A;
+    --text-secondary: #334155;
+    --text-muted: #64748B;
+    --accent-ap1: #0284C7;
+    --accent-ap2: #D97706;
+  }
+
+  html {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent-ap1);
+    outline-offset: 2px;
+  }
+}
+
+.studio-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.studio-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Custom precision range sliders */
+input[type="range"].lab-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--border-strong);
+  outline: none;
+}
+
+input[type="range"].lab-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: var(--accent-ap1);
+  border: 2px solid var(--bg-canvas);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+input[type="range"].lab-slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: var(--accent-ap1);
+  border: 2px solid var(--bg-canvas);
+  cursor: pointer;
+}
+
+.katex {
+  font-size: 1.02em;
+}

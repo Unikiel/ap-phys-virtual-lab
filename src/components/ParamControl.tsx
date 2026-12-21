@@ -1,0 +1,80 @@
+import { MathFormula } from './MathFormula';
+
+interface ParamControlProps {
+  id: string;
+  label: string;
+  symbolLatex?: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unitLatex?: string;
+  unit: string;
+  cedTag?: string;
+  onChange: (value: number) => void;
+}
+
+export function ParamControl({
+  id,
+  label,
+  symbolLatex,
+  value,
+  min,
+  max,
+  step,
+  unitLatex,
+  unit,
+  cedTag,
+  onChange,
+}: ParamControlProps) {
+  const handleNumeric = (raw: string) => {
+    const parsed = Number(raw);
+    if (Number.isNaN(parsed)) return;
+    onChange(Math.max(min, Math.min(max, parsed)));
+  };
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={id} className="flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
+          <span>{label}</span>
+          {symbolLatex && (
+            <span className="text-[var(--text-primary)]">
+              (<MathFormula latex={symbolLatex} />)
+            </span>
+          )}
+          {cedTag && (
+            <span className="font-mono-num ml-1 text-[10px] text-[var(--text-muted)]">
+              [{cedTag}]
+            </span>
+          )}
+        </label>
+        <div className="flex items-center gap-1.5">
+          <input
+            type="number"
+            aria-label={`${label} numeric input`}
+            value={Number(value.toFixed(2))}
+            min={min}
+            max={max}
+            step={step}
+            onChange={(e) => handleNumeric(e.target.value)}
+            className="font-mono-num w-16 rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-right text-xs text-[var(--text-primary)]"
+          />
+          <span className="w-11 text-[11px] font-medium text-[var(--text-secondary)]">
+            {unitLatex ? <MathFormula latex={unitLatex} /> : unit}
+          </span>
+        </div>
+      </div>
+      <input
+        id={id}
+        type="range"
+        className="lab-slider"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+    </div>
+  );
+}
