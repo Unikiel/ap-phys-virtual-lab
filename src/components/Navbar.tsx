@@ -10,6 +10,7 @@ import {
   FlaskConical,
   Moon,
   Network,
+  RotateCcw,
   Sun,
 } from 'lucide-react';
 import { LAB_DEFINITIONS } from '../curriculum/cedData';
@@ -27,12 +28,16 @@ interface NavbarProps {
 }
 
 export function Navbar({ route, onNavigate }: NavbarProps) {
-  const { sessionId, syncState, theme, toggleTheme, switchSessionId } = useProgress();
+  const { sessionId, syncState, theme, toggleTheme, records, presets, switchSessionId, resetAllProgress } = useProgress();
   const [syncOpen, setSyncOpen] = useState(false);
   const [labsMenuOpen, setLabsMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [importId, setImportId] = useState('');
+  const [resetting, setResetting] = useState(false);
+  const [resetDone, setResetDone] = useState(false);
   const liveLabs = LAB_DEFINITIONS.filter((l) => l.implemented);
+  const savedItemCount =
+    Object.values(records).filter((r) => r.status !== 'not_started').length + presets.length;
 
   const handleCopy = () => {
     void navigator.clipboard?.writeText(sessionId);
@@ -45,6 +50,20 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
     await switchSessionId(importId.trim());
     setImportId('');
     setSyncOpen(false);
+  };
+
+  const handleResetAll = async () => {
+    setResetting(true);
+    try {
+      await resetAllProgress();
+      setResetDone(true);
+      window.setTimeout(() => {
+        setResetDone(false);
+        setSyncOpen(false);
+      }, 1000);
+    } finally {
+      setResetting(false);
+    }
   };
 
   return (
@@ -224,6 +243,33 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
                   className="rounded-md bg-sky-500 px-2.5 py-1 text-xs font-medium text-slate-950 hover:bg-sky-400"
                 >
                   Load
+                </button>
+              </div>
+
+              <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
+                <button
+                  type="button"
+                  disabled={resetting || (savedItemCount === 0 && !resetDone)}
+                  onClick={handleResetAll}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-400 transition-colors hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {resetDone ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      <span className="text-emerald-400">All Progress Cleared</span>
+                    </>
+                  ) : (
+                    <>
+                      <RotateCcw className={`h-3.5 w-3.5 ${resetting ? 'animate-spin' : ''}`} />
+                      <span>
+                        {resetting
+                          ? 'Clearing...'
+                          : savedItemCount > 0
+                            ? `Reset All Progress (${savedItemCount})`
+                            : 'Reset All Progress'}
+                      </span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>

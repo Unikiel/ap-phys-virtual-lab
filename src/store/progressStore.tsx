@@ -34,12 +34,20 @@ interface ProgressContextValue {
   savePreset: (labId: string, presetName: string, modeId: string, params: Record<string, number | boolean | string>) => Promise<void>;
   deletePreset: (presetId: string) => Promise<void>;
   switchSessionId: (newSessionId: string) => Promise<void>;
+  resetAllProgress: () => Promise<void>;
 }
 
-const SESSION_KEY = 'equilibrium_student_session_id';
-const PROGRESS_KEY = 'equilibrium_lab_progress_v1';
-const PRESETS_KEY = 'equilibrium_lab_presets_v1';
-const THEME_KEY = 'equilibrium_theme';
+const SESSION_KEY = 'ap_phys_lab_session_id_v1';
+const PROGRESS_KEY = 'ap_phys_lab_progress_v1';
+const PRESETS_KEY = 'ap_phys_lab_presets_v1';
+const THEME_KEY = 'ap_phys_lab_theme_v1';
+
+const LEGACY_KEYS = [
+  'equilibrium_student_session_id',
+  'equilibrium_lab_progress_v1',
+  'equilibrium_lab_presets_v1',
+  'equilibrium_theme',
+];
 
 function generateSessionId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -63,6 +71,13 @@ const ProgressContext = createContext<ProgressContextValue | null>(null);
 
 export function ProgressProvider({ children }: { children: React.ReactNode }) {
   const [sessionId, setSessionId] = useState<string>(() => {
+    try {
+      for (const legacy of LEGACY_KEYS) {
+        localStorage.removeItem(legacy);
+      }
+    } catch {
+      // Ignore storage cleanup errors
+    }
     const existing = localStorage.getItem(SESSION_KEY);
     if (existing && /^[a-zA-Z0-9_-]{8,64}$/.test(existing)) return existing;
     const created = generateSessionId();
@@ -321,6 +336,24 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     [hydrateFromCloud],
   );
 
+  const resetAllProgress = useCallback(async () => {
+    for (const timer of Object.values(syncTimerRef.current)) {
+      window.clearTimeout(timer);
+    }
+    syncTimerRef.current = {};
+    setRecords({});
+    setPresets([]);
+    localStorage.removeItem(PROGRESS_KEY);
+    localStorage.removeItem(PRESETS_KEY);
+    try {
+      await fetch(`/api/progress?sessionId=${encodeURIComponent(sessionId)}`, {
+        method: 'DELETE',
+      });
+    } catch {
+      // Local-first fallback
+    }
+  }, [sessionId]);
+
   const value = useMemo<ProgressContextValue>(
     () => ({
       sessionId,
@@ -337,6 +370,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       savePreset,
       deletePreset,
       switchSessionId,
+      resetAllProgress,
     }),
     [
       sessionId,
@@ -353,6 +387,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       savePreset,
       deletePreset,
       switchSessionId,
+      resetAllProgress,
     ],
   );
 

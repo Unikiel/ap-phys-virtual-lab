@@ -102,3 +102,27 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Failed to persist progress to Neon Postgres' }, { status: 500 });
   }
 }
+
+export async function DELETE(request: Request) {
+  const url = new URL(request.url);
+  const sessionId = url.searchParams.get('sessionId');
+
+  if (!isValidSessionId(sessionId)) {
+    return Response.json({ error: 'Invalid or missing sessionId query parameter' }, { status: 400 });
+  }
+
+  const sql = getNeonSql();
+  if (!sql) {
+    return Response.json({ mode: 'local-only', synced: false });
+  }
+
+  try {
+    await ensureSchema(sql);
+    await sql`DELETE FROM lab_progress WHERE session_id = ${sessionId}`;
+    await sql`DELETE FROM lab_presets WHERE session_id = ${sessionId}`;
+    return Response.json({ mode: 'neon-postgres', synced: true });
+  } catch (error) {
+    console.error('[api/progress] DELETE failed:', error);
+    return Response.json({ error: 'Failed to reset progress in Neon Postgres' }, { status: 500 });
+  }
+}
