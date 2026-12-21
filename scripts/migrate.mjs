@@ -38,10 +38,15 @@ async function main() {
   const schemaPath = resolve(process.cwd(), 'db/schema.sql');
   const schemaSql = await readFile(schemaPath, 'utf8');
 
-  const statements = schemaSql
+  const cleanedSql = schemaSql
+    .split(/\r?\n/)
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
+
+  const statements = cleanedSql
     .split(/;\s*(?:\r?\n|$)/)
     .map((s) => s.trim())
-    .filter((s) => s.length > 0 && !s.startsWith('--'));
+    .filter((s) => s.length > 0);
 
   for (const statement of statements) {
     await sql.query(statement);
