@@ -40,7 +40,7 @@ function computeConceptPath(
   source: GraphNode,
   target: GraphNode,
   sameSide: boolean,
-): { d: string; labelX: number; labelY: number } {
+): string {
   // Attach on the inner side of each Unit circle so concept arcs never cross Topics/Labs
   const sx = source.x - source.side * source.r;
   const sy = source.y;
@@ -49,8 +49,7 @@ function computeConceptPath(
 
   if (!sameSide) {
     const midX = (sx + tx) / 2;
-    const d = `M ${sx} ${sy} C ${midX} ${sy}, ${midX} ${ty}, ${tx} ${ty}`;
-    return { d, labelX: midX, labelY: (sy + ty) / 2 };
+    return `M ${sx} ${sy} C ${midX} ${sy}, ${midX} ${ty}, ${tx} ${ty}`;
   }
 
   const spanY = Math.abs(ty - sy);
@@ -58,10 +57,7 @@ function computeConceptPath(
   const anchorX = source.side === -1 ? Math.max(sx, tx) : Math.min(sx, tx);
   const ctrlX = anchorX - source.side * bow;
   const midY = (sy + ty) / 2;
-  const d = `M ${sx} ${sy} Q ${ctrlX} ${midY} ${tx} ${ty}`;
-  const labelX = 0.25 * sx + 0.5 * ctrlX + 0.25 * tx;
-  const labelY = 0.25 * sy + 0.5 * midY + 0.25 * ty;
-  return { d, labelX, labelY };
+  return `M ${sx} ${sy} Q ${ctrlX} ${midY} ${tx} ${ty}`;
 }
 
 export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: ThoughtMapPageProps) {
@@ -105,8 +101,8 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
       const { width, height } = svgEl.getBoundingClientRect();
       if (width <= 0 || height <= 0) return;
 
-      const padX = 56;
-      const padY = 48;
+      const padX = 60;
+      const padY = 64;
       const boxW = Math.max(1, targetBounds.maxX - targetBounds.minX);
       const boxH = Math.max(1, targetBounds.maxY - targetBounds.minY);
       const scale = Math.max(
@@ -207,6 +203,21 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
     () => (showConceptLinks ? edges.filter((e) => e.kind === 'concept') : []),
     [edges, showConceptLinks],
   );
+
+  const hoveredUnitConceptLinks = useMemo(() => {
+    if (!hoveredNode || hoveredNode.kind !== 'unit') return [];
+    return conceptEdges
+      .filter((e) => e.source === hoveredNode.id || e.target === hoveredNode.id)
+      .map((e) => {
+        const otherId = e.source === hoveredNode.id ? e.target : e.source;
+        const other = nodeById.get(otherId);
+        return {
+          id: e.id,
+          otherBadge: other?.badgeText ?? otherId,
+          label: e.label ?? '',
+        };
+      });
+  }, [conceptEdges, hoveredNode, nodeById]);
 
   return (
     <div className="relative flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden bg-[var(--bg-canvas)]">
@@ -353,7 +364,7 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
               const t = nodeById.get(edge.target);
               if (!s || !t) return null;
 
-              const { d } = computeConceptPath(s, t, Boolean(edge.sameSide));
+              const d = computeConceptPath(s, t, Boolean(edge.sameSide));
               const isHighlighted = highlightedEdgeIds.has(edge.id);
 
               return (
@@ -553,46 +564,6 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
                 </g>
               );
             })}
-
-            {/* Highlighted concept-link floating pill labels (on top, never cluttered) */}
-            {conceptEdges.map((edge) => {
-              if (!edge.label || !highlightedEdgeIds.has(edge.id)) return null;
-              const s = nodeById.get(edge.source);
-              const t = nodeById.get(edge.target);
-              if (!s || !t) return null;
-
-              const { labelX, labelY } = computeConceptPath(s, t, Boolean(edge.sameSide));
-              const pillW = Math.max(96, edge.label.length * 6.4 + 20);
-              return (
-                <g
-                  key={`lbl-${edge.id}`}
-                  transform={`translate(${labelX}, ${labelY})`}
-                  className="pointer-events-none select-none"
-                >
-                  <rect
-                    x={-pillW / 2}
-                    y={-12}
-                    width={pillW}
-                    height={24}
-                    rx={12}
-                    fill="var(--bg-surface)"
-                    stroke="#38BDF8"
-                    strokeWidth={1.3}
-                  />
-                  <text
-                    x={0}
-                    y={0}
-                    dy="0.35em"
-                    textAnchor="middle"
-                    fontSize={10.5}
-                    fontWeight={600}
-                    fill="var(--text-primary)"
-                  >
-                    {edge.label}
-                  </text>
-                </g>
-              );
-            })}
           </g>
         </svg>
 
@@ -654,12 +625,38 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
                     <MathFormula latex={hoveredNode.equationLatex} />
                   </div>
                 </div>
+                {hoveredUnitConceptLinks.length > 0 && (
+                  <div className="mt-2.5 space-y-1 border-t border-[var(--border-subtle)] pt-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      Connected Concepts
+                    </div>
+                    <div className="max-h-28 space-y-1 overflow-y-auto pr-0.5">
+                      {hoveredUnitConceptLinks.map((link) => (
+                        <div
+                          key={link.id}
+                          className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]"
+                        >
+                          <span className="font-mono-num shrink-0 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-400">
+                            {link.otherBadge}
+                          </span>
+                          <span className="truncate">{link.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </>
             ) : hoveredEdge ? (
               <>
-                <span className="rounded-md bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-400">
-                  Cross-Concept Link
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-md bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-400">
+                    Cross-Concept Link
+                  </span>
+                  <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
+                    {nodeById.get(hoveredEdge.source)?.badgeText} ↔{' '}
+                    {nodeById.get(hoveredEdge.target)?.badgeText}
+                  </span>
+                </div>
                 <h3 className="font-display mt-1.5 text-sm font-bold text-[var(--text-primary)]">
                   {hoveredEdge.label}
                 </h3>
