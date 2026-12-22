@@ -13,19 +13,57 @@ export function EnergyBarChart({
   title = 'Live Energy Bar Chart (LOL)',
   unitLabel = 'Joules (J)',
   bars,
+  maxScale,
+  scaleResetKey,
+  signed,
 }: {
   title?: string;
   unitLabel?: string;
   bars: EnergyBarItem[];
+  /** Explicit fixed full-scale magnitude so variable bars never self-normalize to 100% */
+  maxScale?: number;
+  /** Resets the automatic high-water-mark scale when parameters or modes change */
+  scaleResetKey?: string | number;
+  /** Force symmetric (+ / -) zero-centered axis for signed potential wells */
+  signed?: boolean;
 }) {
-  const maxAbs = Math.max(10, ...bars.map((b) => Math.abs(b.value)));
-  const hasNegative = bars.some((b) => b.value < -0.05);
+  const currentMax = Math.max(0, ...bars.map((b) => Math.abs(b.value)));
+  const hasNegativeNow = Boolean(signed) || bars.some((b) => b.value < -0.05);
+
+  // High-water-mark scale tracking for dynamic/signed charts without an explicit maxScale
+  const peakRef = useRef<{ key: string | number | undefined; max: number; wasSigned: boolean }>({
+    key: scaleResetKey,
+    max: Math.max(10, currentMax),
+    wasSigned: hasNegativeNow,
+  });
+
+  if (peakRef.current.key !== scaleResetKey) {
+    peakRef.current = {
+      key: scaleResetKey,
+      max: Math.max(10, currentMax),
+      wasSigned: hasNegativeNow,
+    };
+  } else {
+    if (hasNegativeNow) peakRef.current.wasSigned = true;
+    if (currentMax > peakRef.current.max) peakRef.current.max = currentMax;
+  }
+
+  const hasNegative = Boolean(signed) || peakRef.current.wasSigned || hasNegativeNow;
+  const maxAbs =
+    maxScale !== undefined && maxScale > 0
+      ? Math.max(maxScale, currentMax)
+      : scaleResetKey !== undefined || hasNegative
+        ? Math.max(10, peakRef.current.max)
+        : Math.max(10, currentMax);
 
   return (
     <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-[var(--text-primary)]">{title}</span>
-        <span className="font-mono-num text-[10px] font-medium text-[var(--text-secondary)]">{unitLabel}</span>
+        <span className="font-mono-num text-[10px] font-medium text-[var(--text-secondary)]">
+          {hasNegative ? `±${maxAbs.toFixed(0)} ` : ''}
+          {unitLabel}
+        </span>
       </div>
       <div className="flex h-36 items-end gap-2.5 pt-2">
         {bars.map((bar) => {

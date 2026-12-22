@@ -19,6 +19,7 @@ import {
   createInitialSpringRampState,
   DEFAULT_SPRING_RAMP_PARAMS,
   GRAVITY_GM,
+  GRAVITY_LAUNCH_R,
   stepSpringRamp,
   type SpringRampMode,
   type SpringRampParams,
@@ -188,6 +189,16 @@ export function Unit3SpringRampLab({ onSwitchLab }: { onSwitchLab: (labId: strin
     });
     return items;
   }, [derived, params.mode, params.frictionEnabled, params.dragEnabled, simState.eThermal]);
+
+  // Fixed physical full-scale magnitude so U_g and K vary visibly while conserved E_tot stays constant
+  const energyChartMaxScale = useMemo(() => {
+    if (params.mode === 'gravity-well') {
+      const uLaunchAbs = (GRAVITY_GM * params.mass) / GRAVITY_LAUNCH_R;
+      const kLaunch = 0.5 * params.mass * params.initialSpeed * params.initialSpeed;
+      return Math.max(10, uLaunchAbs, kLaunch, Math.abs(derived.eTotalWithThermal)) * 1.05;
+    }
+    return Math.max(10, Math.abs(simState.eInitial), Math.abs(derived.eTotalWithThermal)) * 1.05;
+  }, [params.mode, params.mass, params.initialSpeed, simState.eInitial, derived.eTotalWithThermal]);
 
   const cameraTarget: [number, number, number] =
     params.mode === 'gravity-well' ? [2.2, 2.5, 0] : [2.1, 0.85, 0];
@@ -448,7 +459,11 @@ export function Unit3SpringRampLab({ onSwitchLab }: { onSwitchLab: (labId: strin
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
           {activeTab === 'controls' && (
             <>
-              <EnergyBarChart bars={energyBars} />
+              <EnergyBarChart
+                bars={energyBars}
+                maxScale={energyChartMaxScale}
+                signed={params.mode === 'gravity-well'}
+              />
 
               <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
                 <div className="flex items-center justify-between">
@@ -680,7 +695,11 @@ export function Unit3SpringRampLab({ onSwitchLab }: { onSwitchLab: (labId: strin
 
           {activeTab === 'graphs' && (
             <>
-              <EnergyBarChart bars={energyBars} />
+              <EnergyBarChart
+                bars={energyBars}
+                maxScale={energyChartMaxScale}
+                signed={params.mode === 'gravity-well'}
+              />
 
               <LiveCanvasGraph
                 title={params.mode === 'gravity-well' ? 'Altitude & Speed' : 'Height & Speed'}

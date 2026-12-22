@@ -184,6 +184,7 @@ export function Unit10PotentialLab({ onSwitchLab }: { onSwitchLab: (labId: strin
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
             <EnergyBarChart
               title="Electric Energy Conservation (LOL)"
+              scaleResetKey={`${params.q1MicroC}-${params.q2MicroC}-${params.testChargeMicroC}-${params.startX}-${params.startZ}`}
               bars={[
                 { label: 'K', latex: 'K', value: derived.kEnergy, color: '#38BDF8' },
                 { label: 'UE', latex: 'U_E', value: derived.uEnergy, color: '#C084FC' },
