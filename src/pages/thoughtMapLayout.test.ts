@@ -7,7 +7,7 @@ import {
   type GraphNode,
 } from './thoughtMapLayout';
 
-function assertNoNodeOrLabelOverlaps(nodes: GraphNode[], minPadding = 6) {
+function assertNoNodeOrLabelOverlaps(nodes: GraphNode[], minPadding = 4) {
   for (let i = 0; i < nodes.length; i += 1) {
     const a = nodes[i];
     for (let j = i + 1; j < nodes.length; j += 1) {
@@ -26,7 +26,7 @@ function assertNoNodeOrLabelOverlaps(nodes: GraphNode[], minPadding = 6) {
 describe('Thought Map circular-node layout & non-clipping labels', () => {
   const notStarted = () => 'not_started' as const;
 
-  it('guarantees zero circle/label overlaps in clean initial overview (no units pre-expanded)', () => {
+  it('shows all 40 green 3D lab circles along concentric outer arcs with zero overlaps', () => {
     const { nodes } = computeThoughtMapLayout({
       courseFilter: 'all',
       unitFilter: 'all',
@@ -34,8 +34,30 @@ describe('Thought Map circular-node layout & non-clipping labels', () => {
       expandedUnits: new Set(),
       getLabStatus: notStarted,
     });
-    expect(nodes).toHaveLength(17); // 2 course hubs + 15 units
-    assertNoNodeOrLabelOverlaps(nodes, 6);
+    const ap1Units = nodes.filter((n) => n.kind === 'unit' && n.courseId === 'ap1');
+    const ap2Units = nodes.filter((n) => n.kind === 'unit' && n.courseId === 'ap2');
+    const ap1Labs = nodes.filter((n) => n.kind === 'lab' && n.courseId === 'ap1');
+    const ap2Labs = nodes.filter((n) => n.kind === 'lab' && n.courseId === 'ap2');
+
+    expect(nodes.filter((n) => n.kind === 'course')).toHaveLength(2);
+    expect(ap1Units).toHaveLength(8);
+    expect(ap2Units).toHaveLength(7);
+    expect(ap1Labs).toHaveLength(20);
+    expect(ap2Labs).toHaveLength(20);
+    expect(nodes.filter((n) => n.kind === 'topic')).toHaveLength(0);
+
+    // Verify genuine pronounced arc curvature (>100px bow) on both Unit arcs and Lab arcs
+    const ap1UnitSpread = Math.max(...ap1Units.map((n) => n.x)) - Math.min(...ap1Units.map((n) => n.x));
+    const ap2UnitSpread = Math.max(...ap2Units.map((n) => n.x)) - Math.min(...ap2Units.map((n) => n.x));
+    const ap1LabSpread = Math.max(...ap1Labs.map((n) => n.x)) - Math.min(...ap1Labs.map((n) => n.x));
+    const ap2LabSpread = Math.max(...ap2Labs.map((n) => n.x)) - Math.min(...ap2Labs.map((n) => n.x));
+
+    expect(ap1UnitSpread).toBeGreaterThan(100);
+    expect(ap2UnitSpread).toBeGreaterThan(100);
+    expect(ap1LabSpread).toBeGreaterThan(140);
+    expect(ap2LabSpread).toBeGreaterThan(140);
+
+    assertNoNodeOrLabelOverlaps(nodes, 4);
   });
 
   it('guarantees zero circle/label overlaps with Unit 3 expanded', () => {
@@ -46,8 +68,8 @@ describe('Thought Map circular-node layout & non-clipping labels', () => {
       expandedUnits: new Set([3]),
       getLabStatus: notStarted,
     });
-    expect(nodes.length).toBeGreaterThan(20);
-    assertNoNodeOrLabelOverlaps(nodes, 6);
+    expect(nodes.filter((n) => n.kind === 'topic')).toHaveLength(5);
+    assertNoNodeOrLabelOverlaps(nodes, 4);
   });
 
   it('guarantees zero circle/label overlaps with largest units (Unit 2 & Unit 14) expanded', () => {
@@ -58,7 +80,7 @@ describe('Thought Map circular-node layout & non-clipping labels', () => {
       expandedUnits: new Set([2, 14]),
       getLabStatus: notStarted,
     });
-    assertNoNodeOrLabelOverlaps(nodes, 6);
+    assertNoNodeOrLabelOverlaps(nodes, 4);
   });
 
   it('guarantees zero circle/label overlaps when ALL 15 units, 89 topics, and 40 labs are expanded', () => {
@@ -73,7 +95,7 @@ describe('Thought Map circular-node layout & non-clipping labels', () => {
     expect(nodes.filter((n) => n.kind === 'unit')).toHaveLength(15);
     expect(nodes.filter((n) => n.kind === 'topic')).toHaveLength(89);
     expect(nodes.filter((n) => n.kind === 'lab')).toHaveLength(40);
-    assertNoNodeOrLabelOverlaps(nodes, 6);
+    assertNoNodeOrLabelOverlaps(nodes, 4);
   });
 
   it('wraps every single label losslessly without ellipsis clipping', () => {

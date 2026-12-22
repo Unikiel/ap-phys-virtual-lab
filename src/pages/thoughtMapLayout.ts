@@ -2,13 +2,15 @@ import { CED_UNITS, CONCEPT_LINKS, LAB_DEFINITIONS } from '../curriculum/cedData
 import type { CedUnit, CourseId, ProgressStatus } from '../curriculum/types';
 
 export type NodeKind = 'course' | 'unit' | 'topic' | 'lab';
+export type LabelPlacement = 'below' | 'outward';
 
 export interface GraphNode {
   id: string;
   kind: NodeKind;
   side: -1 | 1;
+  labelPlacement: LabelPlacement;
   label: string;
-  /** Wrapped display lines rendered cleanly under the circular node (never truncated) */
+  /** Wrapped display lines rendered cleanly with zero truncation */
   lines: string[];
   badgeText: string;
   sublabel: string;
@@ -26,7 +28,7 @@ export interface GraphNode {
   y: number;
   /** Circle radius in SVG px */
   r: number;
-  /** Conservative rendered visual footprint including circle + wrapped label below */
+  /** Conservative rendered visual footprint including circle + wrapped label */
   bbox: {
     left: number;
     right: number;
@@ -60,21 +62,42 @@ export interface ThoughtMapLayoutResult {
 }
 
 export const CIRCLE_METRICS = {
-  course: { r: 42, fontSize: 14.5, lineHeight: 17, charWidth: 8.2, maxChars: 18, labelGap: 16 },
-  unit: { r: 26, fontSize: 12.5, lineHeight: 15.5, charWidth: 7.2, maxChars: 24, labelGap: 15 },
-  topic: { r: 14, fontSize: 11.5, lineHeight: 14.5, charWidth: 6.6, maxChars: 34, labelGap: 14 },
-  lab: { r: 19, fontSize: 12, lineHeight: 15, charWidth: 6.9, maxChars: 28, labelGap: 15 },
+  course: { r: 44, fontSize: 16.5, lineHeight: 19, charWidth: 9.2, maxChars: 18, labelGap: 17 },
+  unit: { r: 27, fontSize: 14.5, lineHeight: 17.5, charWidth: 8.1, maxChars: 22, labelGap: 16 },
+  topic: { r: 15, fontSize: 12.5, lineHeight: 15.5, charWidth: 7.2, maxChars: 30, labelGap: 14 },
+  lab: { r: 15, fontSize: 13.5, lineHeight: 16.5, charWidth: 7.5, maxChars: 25, labelGap: 8 },
 } as const;
 
-const COL_COURSE_TO_UNIT = 285;
-const UNIT_ARC_BOW = 42;
-const COL_UNIT_TO_TOPIC = 305;
-const COL_TOPIC_TO_LAB = 315;
+// Concentric crescent geometry tuned to fill vertical & horizontal viewport symmetrically
+const HUB_HALF_SEPARATION = 200;
+const UNIT_POLE_OFFSET = 185;
+const UNIT_ARC_BOW = 135;
 
+const COL_UNIT_TO_LAB_COLLAPSED = 175;
+const LAB_ARC_BOW_COLLAPSED = 175;
+
+const COL_UNIT_TO_TOPIC = 305;
+const TOPIC_ARC_BOW = 160;
+const COL_TOPIC_TO_LAB = 255;
+const LAB_ARC_BOW_EXPANDED = 200;
+
+const ARC_MAX_ANGLE = 1.08; // ~62° half-angle => smooth elliptical crescent
+
+const LAB_ROW_GAP = 16;
 const TOPIC_GAP = 18;
 const LAB_GROUP_GAP = 28;
-const UNIT_GAP_COLLAPSED = 22;
-const UNIT_GAP_EXPANDED = 40;
+const UNIT_GAP_COLLAPSED = 30;
+const UNIT_GAP_EXPANDED = 42;
+
+/**
+ * Smooth true-elliptical arc factor in [0, 1] as a function of normalized Y in [-1, 1].
+ * Returns 1 at the equator (y = 0) and 0 at the top/bottom poles (|y| = halfH).
+ */
+export function concentricArcFactor(normY: number): number {
+  const clamped = Math.max(-1, Math.min(1, normY));
+  const cosMax = Math.cos(ARC_MAX_ANGLE);
+  return (Math.cos(clamped * ARC_MAX_ANGLE) - cosMax) / (1 - cosMax);
+}
 
 /**
  * Word-wraps a title without ever dropping words or truncating with an ellipsis.
@@ -99,7 +122,7 @@ export function wrapLabelLines(text: string, maxChars: number): string[] {
   return lines;
 }
 
-function measureCircleFootprint(kind: NodeKind, lines: string[]) {
+function measureBelowFootprint(kind: Exclude<NodeKind, 'lab'>, lines: string[]) {
   const m = CIRCLE_METRICS[kind];
   const maxLineLen = Math.max(1, ...lines.map((l) => l.length));
   const halfW = Math.max(m.r + 4, (maxLineLen * m.charWidth) / 2 + 6);
@@ -107,10 +130,31 @@ function measureCircleFootprint(kind: NodeKind, lines: string[]) {
   const bottomExtent = m.r + m.labelGap + (lines.length - 1) * m.lineHeight + 6;
   return {
     r: m.r,
-    halfW,
+    leftExtent: halfW,
+    rightExtent: halfW,
     topExtent,
     bottomExtent,
     totalH: topExtent + bottomExtent,
+  };
+}
+
+function measureOutwardLabFootprint(side: -1 | 1, lines: string[]) {
+  const m = CIRCLE_METRICS.lab;
+  const maxLineLen = Math.max(1, ...lines.map((l) => l.length));
+  const labelW = maxLineLen * m.charWidth + 8;
+  const textH = lines.length * m.lineHeight + 6;
+  const halfH = Math.max(m.r + 3, textH / 2);
+
+  const innerExtent = m.r + 4;
+  const outerExtent = m.r + m.labelGap + labelW;
+
+  return {
+    r: m.r,
+    leftExtent: side === -1 ? outerExtent : innerExtent,
+    rightExtent: side === 1 ? outerExtent : innerExtent,
+    topExtent: halfH,
+    bottomExtent: halfH,
+    totalH: halfH * 2,
   };
 }
 
@@ -161,21 +205,23 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
   const placeCourseTree = (courseId: CourseId, units: CedUnit[], side: -1 | 1) => {
     if (units.length === 0) return;
 
-    const hubOffset = bilateral ? 210 : 0;
+    const anyExpandedOnSide = units.some(
+      (u) => expandedUnits.has(u.unitNumber) || Boolean(query),
+    );
+    const singleUnitView = units.length === 1;
+
+    const hubOffset = bilateral ? HUB_HALF_SEPARATION : 0;
     const courseX = side * hubOffset;
-    const unitBaseX = courseX + side * COL_COURSE_TO_UNIT;
-    const topicX = unitBaseX + side * (UNIT_ARC_BOW + COL_UNIT_TO_TOPIC);
-    const labX = topicX + side * COL_TOPIC_TO_LAB;
 
     interface MeasuredTopic {
       topic: CedUnit['topics'][number];
       lines: string[];
-      fp: ReturnType<typeof measureCircleFootprint>;
+      fp: ReturnType<typeof measureBelowFootprint>;
     }
     interface MeasuredLabGroup {
       lab: (typeof LAB_DEFINITIONS)[number];
       labLines: string[];
-      labFp: ReturnType<typeof measureCircleFootprint>;
+      labFp: ReturnType<typeof measureOutwardLabFootprint>;
       topics: MeasuredTopic[];
       topicsStackH: number;
       groupH: number;
@@ -184,19 +230,16 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
       unit: CedUnit;
       isExpanded: boolean;
       unitLines: string[];
-      unitFp: ReturnType<typeof measureCircleFootprint>;
+      unitFp: ReturnType<typeof measureBelowFootprint>;
       groups: MeasuredLabGroup[];
+      labsTotalH: number;
       slotH: number;
     }
 
     const measuredUnits: MeasuredUnit[] = units.map((unit) => {
       const unitLines = wrapLabelLines(unit.title, CIRCLE_METRICS.unit.maxChars);
-      const unitFp = measureCircleFootprint('unit', unitLines);
+      const unitFp = measureBelowFootprint('unit', unitLines);
       const isExpanded = expandedUnits.has(unit.unitNumber) || Boolean(query);
-
-      if (!isExpanded) {
-        return { unit, isExpanded, unitLines, unitFp, groups: [], slotH: unitFp.totalH };
-      }
 
       const labs = unit.labIds
         .map((id) => LAB_DEFINITIONS.find((l) => l.id === id))
@@ -204,11 +247,23 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
 
       const groups: MeasuredLabGroup[] = labs.map((lab) => {
         const labLines = wrapLabelLines(lab.title, CIRCLE_METRICS.lab.maxChars);
-        const labFp = measureCircleFootprint('lab', labLines);
+        const labFp = measureOutwardLabFootprint(side, labLines);
+
+        if (!isExpanded) {
+          return {
+            lab,
+            labLines,
+            labFp,
+            topics: [],
+            topicsStackH: 0,
+            groupH: labFp.totalH,
+          };
+        }
+
         const labTopics = unit.topics.filter((t) => t.labId === lab.id);
         const measuredTopics: MeasuredTopic[] = labTopics.map((topic) => {
           const lines = wrapLabelLines(topic.title, CIRCLE_METRICS.topic.maxChars);
-          return { topic, lines, fp: measureCircleFootprint('topic', lines) };
+          return { topic, lines, fp: measureBelowFootprint('topic', lines) };
         });
 
         const topicsStackH =
@@ -219,9 +274,9 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
         return { lab, labLines, labFp, topics: measuredTopics, topicsStackH, groupH };
       });
 
-      const expandedH =
-        groups.reduce((sum, g) => sum + g.groupH, 0) +
-        Math.max(0, groups.length - 1) * LAB_GROUP_GAP;
+      const gap = isExpanded ? LAB_GROUP_GAP : LAB_ROW_GAP;
+      const labsTotalH =
+        groups.reduce((sum, g) => sum + g.groupH, 0) + Math.max(0, groups.length - 1) * gap;
 
       return {
         unit,
@@ -229,7 +284,8 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
         unitLines,
         unitFp,
         groups,
-        slotH: Math.max(unitFp.totalH, expandedH),
+        labsTotalH,
+        slotH: Math.max(unitFp.totalH, labsTotalH),
       };
     });
 
@@ -242,10 +298,31 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
     const totalHeight =
       measuredUnits.reduce((sum, m) => sum + m.slotH, 0) +
       gapsAfter.reduce((sum, g) => sum + g, 0);
+    const halfH = Math.max(1, totalHeight / 2);
+
+    // Concentric arc radial calculators (every ring bends smoothly outward as a function of Y)
+    const unitArcX = (y: number) => {
+      const f = singleUnitView ? 1 : concentricArcFactor(y / halfH);
+      return courseX + side * (UNIT_POLE_OFFSET + f * UNIT_ARC_BOW);
+    };
+    const topicArcX = (y: number) => {
+      const f = singleUnitView ? concentricArcFactor((y / halfH) * 0.7) : concentricArcFactor(y / halfH);
+      return courseX + side * (UNIT_POLE_OFFSET + COL_UNIT_TO_TOPIC + f * TOPIC_ARC_BOW);
+    };
+    const labArcX = (y: number) => {
+      const f = singleUnitView ? concentricArcFactor((y / halfH) * 0.75) : concentricArcFactor(y / halfH);
+      if (anyExpandedOnSide) {
+        return (
+          courseX +
+          side * (UNIT_POLE_OFFSET + COL_UNIT_TO_TOPIC + COL_TOPIC_TO_LAB + f * LAB_ARC_BOW_EXPANDED)
+        );
+      }
+      return courseX + side * (UNIT_POLE_OFFSET + COL_UNIT_TO_LAB_COLLAPSED + f * LAB_ARC_BOW_COLLAPSED);
+    };
 
     const courseNodeId = `course-${courseId}`;
     const courseLines = [courseId === 'ap1' ? 'AP Physics 1' : 'AP Physics 2'];
-    const courseFp = measureCircleFootprint('course', courseLines);
+    const courseFp = measureBelowFootprint('course', courseLines);
     const courseStatus: ProgressStatus = units.every(
       (u) => getUnitStatus(u, getLabStatus) === 'completed',
     )
@@ -258,6 +335,7 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
       id: courseNodeId,
       kind: 'course',
       side,
+      labelPlacement: 'below',
       label: courseLines[0],
       lines: courseLines,
       badgeText: courseId === 'ap1' ? 'AP 1' : 'AP 2',
@@ -279,8 +357,8 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
       y: 0,
       r: courseFp.r,
       bbox: {
-        left: courseX - courseFp.halfW,
-        right: courseX + courseFp.halfW,
+        left: courseX - courseFp.leftExtent,
+        right: courseX + courseFp.rightExtent,
         top: -courseFp.topExtent,
         bottom: courseFp.bottomExtent,
       },
@@ -289,15 +367,10 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
     let cursorY = -totalHeight / 2;
 
     measuredUnits.forEach((m, uIdx) => {
-      const { unit, isExpanded, unitLines, unitFp, groups, slotH } = m;
-      // Place circle so its vertical visual footprint [y - topExtent, y + bottomExtent] is centered cleanly inside the band
+      const { unit, isExpanded, unitLines, unitFp, groups, labsTotalH, slotH } = m;
       const unitBandMidY = cursorY + slotH / 2;
       const unitY = unitBandMidY - (unitFp.bottomExtent - unitFp.topExtent) / 2;
-
-      // Gentle outward constellation curve along the unit column
-      const norm = units.length === 1 ? 0 : (uIdx / (units.length - 1)) * 2 - 1; // -1..+1
-      const arcDx = (1 - norm * norm) * UNIT_ARC_BOW;
-      const unitX = unitBaseX + side * arcDx;
+      const unitX = unitArcX(unitY);
 
       const unitNodeId = `unit-${unit.unitNumber}`;
       const uStatus = getUnitStatus(unit, getLabStatus);
@@ -306,6 +379,7 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
         id: unitNodeId,
         kind: 'unit',
         side,
+        labelPlacement: 'below',
         label: `Unit ${unit.unitNumber}: ${unit.title}`,
         lines: unitLines,
         badgeText: `U${unit.unitNumber}`,
@@ -319,8 +393,8 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
         y: unitY,
         r: unitFp.r,
         bbox: {
-          left: unitX - unitFp.halfW,
-          right: unitX + unitFp.halfW,
+          left: unitX - unitFp.leftExtent,
+          right: unitX + unitFp.rightExtent,
           top: unitY - unitFp.topExtent,
           bottom: unitY + unitFp.bottomExtent,
         },
@@ -333,52 +407,55 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
         kind: 'hierarchy',
       });
 
-      if (isExpanded && groups.length > 0) {
-        const expandedH =
-          groups.reduce((sum, g) => sum + g.groupH, 0) +
-          Math.max(0, groups.length - 1) * LAB_GROUP_GAP;
-        let groupCursorY = unitBandMidY - expandedH / 2;
+      // Render every unit's green 3D Lab circles along the sweeping outer concentric arc
+      const groupGap = isExpanded ? LAB_GROUP_GAP : LAB_ROW_GAP;
+      let groupCursorY = unitBandMidY - labsTotalH / 2;
 
-        groups.forEach((group) => {
-          const groupBandMidY = groupCursorY + group.groupH / 2;
-          const labY = groupBandMidY - (group.labFp.bottomExtent - group.labFp.topExtent) / 2;
-          const labNodeId = `lab-${group.lab.id}`;
+      groups.forEach((group) => {
+        const groupBandMidY = groupCursorY + group.groupH / 2;
+        const labY = groupBandMidY;
+        const labX = labArcX(labY);
+        const labNodeId = `lab-${group.lab.id}`;
 
-          nodes.push({
-            id: labNodeId,
-            kind: 'lab',
-            side,
-            label: group.lab.title,
-            lines: group.labLines,
-            badgeText: group.lab.implemented ? '3D' : 'LAB',
-            sublabel: group.lab.implemented ? 'Interactive 3D Lab Ready' : 'CED Spec & Preview',
-            courseId: unit.courseId,
-            unitNumber: unit.unitNumber,
-            labId: group.lab.id,
-            implemented: group.lab.implemented,
-            governingLaw: group.lab.governingLaw,
-            equationLatex: group.lab.equationLatex,
-            status: getLabStatus(group.lab.id),
-            x: labX,
-            y: labY,
-            r: group.labFp.r,
-            bbox: {
-              left: labX - group.labFp.halfW,
-              right: labX + group.labFp.halfW,
-              top: labY - group.labFp.topExtent,
-              bottom: labY + group.labFp.bottomExtent,
-            },
-          });
+        nodes.push({
+          id: labNodeId,
+          kind: 'lab',
+          side,
+          labelPlacement: 'outward',
+          label: group.lab.title,
+          lines: group.labLines,
+          badgeText: group.lab.implemented ? '3D' : 'LAB',
+          sublabel: group.lab.implemented ? 'Interactive 3D Lab · Click to launch' : 'CED Spec & Preview',
+          courseId: unit.courseId,
+          unitNumber: unit.unitNumber,
+          labId: group.lab.id,
+          implemented: group.lab.implemented,
+          governingLaw: group.lab.governingLaw,
+          equationLatex: group.lab.equationLatex,
+          status: getLabStatus(group.lab.id),
+          x: labX,
+          y: labY,
+          r: group.labFp.r,
+          bbox: {
+            left: labX - group.labFp.leftExtent,
+            right: labX + group.labFp.rightExtent,
+            top: labY - group.labFp.topExtent,
+            bottom: labY + group.labFp.bottomExtent,
+          },
+        });
 
+        if (isExpanded && group.topics.length > 0) {
           let topicCursorY = groupBandMidY - group.topicsStackH / 2;
           group.topics.forEach(({ topic, lines, fp }) => {
             const topicY = topicCursorY + fp.topExtent;
+            const topicX = topicArcX(topicY);
             const topicNodeId = `topic-${topic.code}`;
 
             nodes.push({
               id: topicNodeId,
               kind: 'topic',
               side,
+              labelPlacement: 'below',
               label: `${topic.code} ${topic.title}`,
               lines,
               badgeText: topic.code,
@@ -395,8 +472,8 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
               y: topicY,
               r: fp.r,
               bbox: {
-                left: topicX - fp.halfW,
-                right: topicX + fp.halfW,
+                left: topicX - fp.leftExtent,
+                right: topicX + fp.rightExtent,
                 top: topicY - fp.topExtent,
                 bottom: topicY + fp.bottomExtent,
               },
@@ -417,10 +494,17 @@ export function computeThoughtMapLayout(options: ThoughtMapLayoutOptions): Thoug
 
             topicCursorY += fp.totalH + TOPIC_GAP;
           });
+        } else {
+          edges.push({
+            id: `e-u-${unit.unitNumber}-l-${group.lab.id}`,
+            source: unitNodeId,
+            target: labNodeId,
+            kind: 'hierarchy',
+          });
+        }
 
-          groupCursorY += group.groupH + LAB_GROUP_GAP;
-        });
-      }
+        groupCursorY += group.groupH + groupGap;
+      });
 
       cursorY += slotH + gapsAfter[uIdx];
     });

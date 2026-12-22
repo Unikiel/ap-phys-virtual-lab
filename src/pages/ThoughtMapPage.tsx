@@ -53,7 +53,7 @@ function computeConceptPath(
   }
 
   const spanY = Math.abs(ty - sy);
-  const bow = Math.min(115, 36 + spanY * 0.16);
+  const bow = Math.min(82, 24 + spanY * 0.09);
   const anchorX = source.side === -1 ? Math.max(sx, tx) : Math.min(sx, tx);
   const ctrlX = anchorX - source.side * bow;
   const midY = (sy + ty) / 2;
@@ -101,19 +101,21 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
       const { width, height } = svgEl.getBoundingClientRect();
       if (width <= 0 || height <= 0) return;
 
-      const padX = 60;
-      const padY = 64;
+      const padX = 28;
+      const padTop = 24;
+      const padBottom = 38;
       const boxW = Math.max(1, targetBounds.maxX - targetBounds.minX);
       const boxH = Math.max(1, targetBounds.maxY - targetBounds.minY);
       const scale = Math.max(
         0.22,
-        Math.min((width - padX * 2) / boxW, (height - padY * 2) / boxH, maxScale),
+        Math.min((width - padX * 2) / boxW, (height - padTop - padBottom) / boxH, maxScale),
       );
 
       const cx = (targetBounds.minX + targetBounds.maxX) / 2;
       const cy = (targetBounds.minY + targetBounds.maxY) / 2;
+      const usableCenterY = padTop + (height - padTop - padBottom) / 2;
       const transform = d3.zoomIdentity
-        .translate(width / 2 - cx * scale, height / 2 - cy * scale)
+        .translate(width / 2 - cx * scale, usableCenterY - cy * scale)
         .scale(scale);
 
       const selection = d3.select(svgEl);
@@ -494,7 +496,7 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
                     <text
                       textAnchor="middle"
                       dy="0.35em"
-                      fontSize={12.5}
+                      fontSize={14}
                       fontWeight={700}
                       fill="#0D1117"
                       className="pointer-events-none select-none font-display"
@@ -507,7 +509,7 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
                     <text
                       textAnchor="middle"
                       dy="0.35em"
-                      fontSize={12}
+                      fontSize={13.5}
                       fontWeight={700}
                       fill={isExpandedUnit ? '#0D1117' : 'var(--text-primary)'}
                       className="pointer-events-none select-none font-display"
@@ -520,7 +522,7 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
                     <text
                       textAnchor="middle"
                       dy="0.35em"
-                      fontSize={9.5}
+                      fontSize={10}
                       fontWeight={700}
                       fill={accent}
                       className="pointer-events-none select-none font-mono-num"
@@ -533,7 +535,7 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
                     <text
                       textAnchor="middle"
                       dy="0.35em"
-                      fontSize={9.5}
+                      fontSize={10}
                       fontWeight={700}
                       fill={node.implemented ? '#34D399' : 'var(--text-secondary)'}
                       className="pointer-events-none select-none"
@@ -542,25 +544,52 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
                     </text>
                   )}
 
-                  {/* Multi-line non-clipped label centered cleanly below circle */}
-                  <text
-                    y={node.r + metrics.labelGap}
-                    textAnchor="middle"
-                    fontSize={metrics.fontSize}
-                    fontWeight={node.kind === 'course' || node.kind === 'unit' ? 600 : 500}
-                    fill="var(--text-primary)"
-                    stroke="var(--bg-canvas)"
-                    strokeWidth={3.5}
-                    paintOrder="stroke"
-                    strokeLinejoin="round"
-                    className="pointer-events-none select-none"
-                  >
-                    {node.lines.map((line, idx) => (
-                      <tspan key={idx} x={0} dy={idx === 0 ? 0 : metrics.lineHeight}>
-                        {line}
-                      </tspan>
-                    ))}
-                  </text>
+                  {/* Non-clipped wrapped label: outward beside green 3D circles, centered below others */}
+                  {node.labelPlacement === 'outward' ? (
+                    <text
+                      x={node.side * (node.r + metrics.labelGap)}
+                      y={-((node.lines.length - 1) * metrics.lineHeight) / 2}
+                      dy="0.35em"
+                      textAnchor={node.side === -1 ? 'end' : 'start'}
+                      fontSize={metrics.fontSize}
+                      fontWeight={500}
+                      fill="var(--text-primary)"
+                      stroke="var(--bg-canvas)"
+                      strokeWidth={3.5}
+                      paintOrder="stroke"
+                      strokeLinejoin="round"
+                      className="pointer-events-none select-none"
+                    >
+                      {node.lines.map((line, idx) => (
+                        <tspan
+                          key={idx}
+                          x={node.side * (node.r + metrics.labelGap)}
+                          dy={idx === 0 ? 0 : metrics.lineHeight}
+                        >
+                          {line}
+                        </tspan>
+                      ))}
+                    </text>
+                  ) : (
+                    <text
+                      y={node.r + metrics.labelGap}
+                      textAnchor="middle"
+                      fontSize={metrics.fontSize}
+                      fontWeight={node.kind === 'course' || node.kind === 'unit' ? 600 : 500}
+                      fill="var(--text-primary)"
+                      stroke="var(--bg-canvas)"
+                      strokeWidth={3.5}
+                      paintOrder="stroke"
+                      strokeLinejoin="round"
+                      className="pointer-events-none select-none"
+                    >
+                      {node.lines.map((line, idx) => (
+                        <tspan key={idx} x={0} dy={idx === 0 ? 0 : metrics.lineHeight}>
+                          {line}
+                        </tspan>
+                      ))}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -568,81 +597,88 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
         </svg>
 
         {/* Compact Bottom-Left Legend */}
-        <div className="studio-surface pointer-events-none absolute bottom-3 left-3 hidden items-center gap-3.5 rounded-lg px-3 py-1.5 text-[11px] text-[var(--text-secondary)] shadow-lg md:flex">
+        <div className="studio-surface pointer-events-none absolute bottom-3 left-3 hidden items-center gap-3 rounded-lg px-2.5 py-1.5 text-[11px] text-[var(--text-secondary)] shadow-lg lg:flex">
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-sky-400" />
-            <span>AP 1 (U1–8)</span>
+            <span>AP 1</span>
           </span>
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-amber-400" />
-            <span>AP 2 (U9–15)</span>
+            <span>AP 2</span>
           </span>
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full border border-emerald-400" />
             <span>3D Lab</span>
           </span>
-          <span className="border-l border-[var(--border-subtle)] pl-3 text-[var(--text-muted)]">
-            Click Unit to expand · Hover links for connections
+          <span className="border-l border-[var(--border-subtle)] pl-2.5 text-[var(--text-muted)]">
+            Click Unit for Topics · Click 3D to Launch
           </span>
         </div>
 
-        {/* Floating Hover Equation & Law Inspector */}
+        {/* Bottom-Center Hover Equation & Law Inspector (docked in open central corridor, never covers circles) */}
         {(hoveredNode || hoveredEdge) && (
-          <div className="studio-surface absolute bottom-4 right-4 z-30 w-80 rounded-xl p-4 shadow-2xl sm:w-96">
+          <div className="studio-surface pointer-events-none absolute bottom-3 left-1/2 z-30 w-[420px] max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl px-4 py-2.5 shadow-2xl">
             {hoveredNode ? (
               <>
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                      hoveredNode.courseId === 'ap1'
-                        ? 'bg-sky-500/15 text-sky-400'
-                        : 'bg-amber-500/15 text-amber-400'
-                    }`}
-                  >
-                    {hoveredNode.kind === 'course'
-                      ? 'Course Hub'
-                      : hoveredNode.kind === 'unit'
-                        ? `Unit ${hoveredNode.unitNumber} · Click to ${
-                            expandedUnits.has(hoveredNode.unitNumber ?? -1) ? 'collapse' : 'expand'
-                          }`
-                        : hoveredNode.kind === 'lab'
-                          ? 'Click to launch Lab'
-                          : 'CED Topic · Click to launch Lab'}
-                  </span>
-                  <span className="text-[11px] capitalize text-[var(--text-muted)]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                        hoveredNode.kind === 'lab'
+                          ? 'bg-emerald-500/15 text-emerald-400'
+                          : hoveredNode.courseId === 'ap1'
+                            ? 'bg-sky-500/15 text-sky-400'
+                            : 'bg-amber-500/15 text-amber-400'
+                      }`}
+                    >
+                      {hoveredNode.kind === 'course'
+                        ? 'Course Hub'
+                        : hoveredNode.kind === 'unit'
+                          ? `Unit ${hoveredNode.unitNumber} · Click to ${
+                              expandedUnits.has(hoveredNode.unitNumber ?? -1)
+                                ? 'collapse topics'
+                                : 'expand topics'
+                            }`
+                          : hoveredNode.kind === 'lab'
+                            ? '3D Lab · Click to launch'
+                            : `Topic ${hoveredNode.topicCode} · Click to launch`}
+                    </span>
+                    <span className="truncate text-[11px] text-[var(--text-muted)]">
+                      {hoveredNode.sublabel}
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-[11px] capitalize text-[var(--text-muted)]">
                     {hoveredNode.status.replace('_', ' ')}
                   </span>
                 </div>
-                <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
+
+                <h3 className="font-display mt-1 text-sm font-bold text-[var(--text-primary)]">
                   {hoveredNode.label}
                 </h3>
-                <p className="mt-0.5 text-xs text-[var(--text-muted)]">{hoveredNode.sublabel}</p>
-                <div className="mt-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+
+                <div className="mt-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2">
                   <div className="mb-1 text-[11px] font-medium text-[var(--text-secondary)]">
                     {hoveredNode.governingLaw}
                   </div>
-                  <div className="overflow-x-auto text-sm text-[var(--text-primary)]">
+                  <div className="overflow-x-auto overflow-y-hidden py-1 text-xs leading-relaxed text-[var(--text-primary)]">
                     <MathFormula latex={hoveredNode.equationLatex} />
                   </div>
                 </div>
+
                 {hoveredUnitConceptLinks.length > 0 && (
-                  <div className="mt-2.5 space-y-1 border-t border-[var(--border-subtle)] pt-2">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                      Connected Concepts
-                    </div>
-                    <div className="max-h-28 space-y-1 overflow-y-auto pr-0.5">
-                      {hoveredUnitConceptLinks.map((link) => (
-                        <div
-                          key={link.id}
-                          className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]"
-                        >
-                          <span className="font-mono-num shrink-0 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-400">
-                            {link.otherBadge}
-                          </span>
-                          <span className="truncate">{link.label}</span>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      Links:
+                    </span>
+                    {hoveredUnitConceptLinks.map((link) => (
+                      <span
+                        key={link.id}
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)]"
+                      >
+                        <strong className="font-mono-num text-sky-400">{link.otherBadge}</strong>
+                        <span>{link.label}</span>
+                      </span>
+                    ))}
                   </div>
                 )}
               </>
@@ -657,7 +693,7 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
                     {nodeById.get(hoveredEdge.target)?.badgeText}
                   </span>
                 </div>
-                <h3 className="font-display mt-1.5 text-sm font-bold text-[var(--text-primary)]">
+                <h3 className="font-display mt-1 text-sm font-bold text-[var(--text-primary)]">
                   {hoveredEdge.label}
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
