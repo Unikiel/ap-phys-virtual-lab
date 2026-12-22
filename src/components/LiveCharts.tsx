@@ -103,105 +103,112 @@ export function LiveCanvasGraph({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    canvas.width = Math.round(rect.width * dpr);
-    canvas.height = Math.round(rect.height * dpr);
-    ctx.scale(dpr, dpr);
+    const draw = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const w = rect.width;
-    const h = rect.height;
-    const padL = 38;
-    const padR = 10;
-    const padT = 10;
-    const padB = 22;
-    const pw = w - padL - padR;
-    const ph = h - padT - padB;
+      const w = rect.width;
+      const h = rect.height;
+      const padL = 38;
+      const padR = 10;
+      const padT = 10;
+      const padB = 22;
+      const pw = w - padL - padR;
+      const ph = h - padT - padB;
 
-    const isDark = theme === 'dark';
-    ctx.fillStyle = isDark ? '#0B1017' : '#F8FAFC';
-    ctx.fillRect(0, 0, w, h);
+      const isDark = theme === 'dark';
+      ctx.fillStyle = isDark ? '#0B1017' : '#F8FAFC';
+      ctx.fillRect(0, 0, w, h);
 
-    const allPts = traces.flatMap((tr) => tr.values);
-    let xMin = xRange ? xRange[0] : 0;
-    let xMax = xRange ? xRange[1] : Math.max(4, ...allPts.map((p) => p.x));
-    if (!xRange && allPts.length > 0) {
-      const latest = allPts[allPts.length - 1].x;
-      if (latest > 10) {
-        xMin = latest - 10;
-        xMax = latest;
-      }
-    }
-
-    let yMin = Math.min(0, ...allPts.map((p) => p.y));
-    let yMax = Math.max(1, ...allPts.map((p) => p.y));
-    const yPad = (yMax - yMin) * 0.12 || 1;
-    yMin -= yPad * 0.5;
-    yMax += yPad;
-
-    const mapX = (x: number) => padL + ((x - xMin) / Math.max(xMax - xMin, 1e-4)) * pw;
-    const mapY = (y: number) => padT + ph - ((y - yMin) / Math.max(yMax - yMin, 1e-4)) * ph;
-
-    ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.1)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) {
-      const gy = padT + (ph * i) / 4;
-      ctx.beginPath();
-      ctx.moveTo(padL, gy);
-      ctx.lineTo(w - padR, gy);
-      ctx.stroke();
-
-      const val = yMax - ((yMax - yMin) * i) / 4;
-      ctx.fillStyle = '#64748B';
-      ctx.font = '10px JetBrains Mono, monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText(val.toFixed(1), padL - 4, gy + 3);
-    }
-
-    if (yMin < 0 && yMax > 0) {
-      const y0 = mapY(0);
-      ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.3)' : 'rgba(15,23,42,0.28)';
-      ctx.beginPath();
-      ctx.moveTo(padL, y0);
-      ctx.lineTo(w - padR, y0);
-      ctx.stroke();
-    }
-
-    for (const tr of traces) {
-      if (tr.values.length < 2) continue;
-
-      if (tr.fillArea) {
-        const y0 = mapY(0);
-        ctx.fillStyle = `${tr.color}2A`;
-        ctx.beginPath();
-        ctx.moveTo(mapX(tr.values[0].x), y0);
-        for (const p of tr.values) {
-          ctx.lineTo(mapX(p.x), mapY(p.y));
+      const allPts = traces.flatMap((tr) => tr.values);
+      let xMin = xRange ? xRange[0] : 0;
+      let xMax = xRange ? xRange[1] : Math.max(4, ...allPts.map((p) => p.x));
+      if (!xRange && allPts.length > 0) {
+        const latest = allPts[allPts.length - 1].x;
+        if (latest > 10) {
+          xMin = latest - 10;
+          xMax = latest;
         }
-        ctx.lineTo(mapX(tr.values[tr.values.length - 1].x), y0);
-        ctx.closePath();
-        ctx.fill();
       }
 
-      ctx.strokeStyle = tr.color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      tr.values.forEach((p, idx) => {
-        const px = mapX(p.x);
-        const py = mapY(p.y);
-        if (idx === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      });
-      ctx.stroke();
-    }
+      let yMin = Math.min(0, ...allPts.map((p) => p.y));
+      let yMax = Math.max(1, ...allPts.map((p) => p.y));
+      const yPad = (yMax - yMin) * 0.12 || 1;
+      yMin -= yPad * 0.5;
+      yMax += yPad;
 
-    ctx.fillStyle = isDark ? '#8FA0B5' : '#475569';
-    ctx.font = '10px Inter, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText(xLabel, w - padR, h - 5);
-    ctx.textAlign = 'left';
-    ctx.fillText(yLabel, padL + 4, padT + 10);
+      const mapX = (x: number) => padL + ((x - xMin) / Math.max(xMax - xMin, 1e-4)) * pw;
+      const mapY = (y: number) => padT + ph - ((y - yMin) / Math.max(yMax - yMin, 1e-4)) * ph;
+
+      ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.1)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const gy = padT + (ph * i) / 4;
+        ctx.beginPath();
+        ctx.moveTo(padL, gy);
+        ctx.lineTo(w - padR, gy);
+        ctx.stroke();
+
+        const val = yMax - ((yMax - yMin) * i) / 4;
+        ctx.fillStyle = '#64748B';
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(val.toFixed(1), padL - 4, gy + 3);
+      }
+
+      if (yMin < 0 && yMax > 0) {
+        const y0 = mapY(0);
+        ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.3)' : 'rgba(15,23,42,0.28)';
+        ctx.beginPath();
+        ctx.moveTo(padL, y0);
+        ctx.lineTo(w - padR, y0);
+        ctx.stroke();
+      }
+
+      for (const tr of traces) {
+        if (tr.values.length < 2) continue;
+
+        if (tr.fillArea) {
+          const y0 = mapY(0);
+          ctx.fillStyle = `${tr.color}2A`;
+          ctx.beginPath();
+          ctx.moveTo(mapX(tr.values[0].x), y0);
+          for (const p of tr.values) {
+            ctx.lineTo(mapX(p.x), mapY(p.y));
+          }
+          ctx.lineTo(mapX(tr.values[tr.values.length - 1].x), y0);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.strokeStyle = tr.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        tr.values.forEach((p, idx) => {
+          const px = mapX(p.x);
+          const py = mapY(p.y);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = isDark ? '#8FA0B5' : '#475569';
+      ctx.font = '10px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(xLabel, w - padR, h - 5);
+      ctx.textAlign = 'left';
+      ctx.fillText(yLabel, padL + 4, padT + 10);
+    };
+
+    draw();
+    const ro = new ResizeObserver(draw);
+    ro.observe(canvas);
+    return () => ro.disconnect();
   }, [traces, xLabel, yLabel, xRange, theme]);
 
   return (

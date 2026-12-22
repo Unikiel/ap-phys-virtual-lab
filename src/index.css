@@ -33,6 +33,11 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -99,4 +104,18 @@ input[type="range"].lab-slider::-moz-range-thumb {
 
 .katex {
   font-size: 1.02em;
+}
+
+@media (pointer: coarse) {
+  input[type="range"].lab-slider {
+    height: 7px;
+  }
+  input[type="range"].lab-slider::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+  }
+  input[type="range"].lab-slider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+  }
 }

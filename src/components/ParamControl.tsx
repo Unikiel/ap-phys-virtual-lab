@@ -35,8 +35,11 @@ export function ParamControl({
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <label
+          htmlFor={id}
+          className="flex min-w-0 flex-wrap items-center gap-1 text-xs font-medium text-[var(--text-secondary)]"
+        >
           <span>{label}</span>
           {symbolLatex && (
             <span className="text-[var(--text-primary)]">
@@ -49,7 +52,7 @@ export function ParamControl({
             </span>
           )}
         </label>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <input
             type="number"
             aria-label={`${label} numeric input`}
@@ -60,7 +63,7 @@ export function ParamControl({
             onChange={(e) => handleNumeric(e.target.value)}
             className="font-mono-num w-16 rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-right text-xs text-[var(--text-primary)]"
           />
-          <span className="w-11 text-[11px] font-medium text-[var(--text-secondary)]">
+          <span className="w-11 shrink-0 text-[11px] font-medium text-[var(--text-secondary)]">
             {unitLatex ? <MathFormula latex={unitLatex} /> : unit}
           </span>
         </div>

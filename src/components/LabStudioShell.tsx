@@ -95,13 +95,13 @@ export function LabStudioShell({
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-3.5rem)] flex-col bg-[var(--bg-canvas)] lg:h-[calc(100vh-3.5rem)] lg:flex-row lg:overflow-hidden">
+    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[var(--bg-canvas)] lg:h-[calc(100dvh-3.5rem)] lg:flex-row lg:overflow-hidden">
       {/* Left 3D Viewport Area */}
-      <div className="relative flex flex-1 flex-col lg:min-h-0">
+      <div className="relative flex min-w-0 flex-1 flex-col lg:min-h-0">
         {/* Header */}
-        <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-4 py-2.5">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3 py-2 sm:px-4 sm:py-2.5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span
                 className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
                   lab.courseId === 'ap1'
@@ -111,11 +111,11 @@ export function LabStudioShell({
               >
                 Unit {lab.unitNumber} · Topics {lab.topicCodes.join(', ')}
               </span>
-              <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
+              <span className="font-mono-num hidden text-[11px] text-[var(--text-muted)] sm:inline">
                 LO: {lab.loCodes.join(', ')}
               </span>
             </div>
-            <h1 className="font-display mt-0.5 text-base font-bold text-[var(--text-primary)] sm:text-lg">
+            <h1 className="font-display mt-0.5 text-sm font-bold text-[var(--text-primary)] sm:text-lg">
               {lab.title}
             </h1>
           </div>
@@ -124,7 +124,7 @@ export function LabStudioShell({
             <button
               type="button"
               onClick={() => onSwitchLab(siblingLab.id)}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-sky-400/50 hover:text-[var(--text-primary)]"
+              className="shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-sky-400/50 hover:text-[var(--text-primary)] sm:text-xs"
             >
               {siblingLab.label}
             </button>
@@ -132,7 +132,7 @@ export function LabStudioShell({
         </div>
 
         {/* Mode Selector & Drift Pill */}
-        <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 px-4 py-2">
+        <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 px-3 py-2 sm:px-4">
           <div className="flex flex-wrap items-center gap-1.5">
             {lab.modes.map((m) => (
               <button
@@ -162,27 +162,29 @@ export function LabStudioShell({
           </div>
         </div>
 
-        {/* Full-Height 3D Canvas Container */}
-        <div className="relative h-[430px] w-full sm:h-[490px] lg:h-auto lg:flex-1">
-          <Canvas shadows dpr={[1, 2]} camera={{ position: cameraPosition, fov: 42 }}>
-            <StudioRig
-              preset={cameraPreset}
-              presetVersion={presetVersion}
-              target={cameraTarget}
-              distance={cameraDistance}
-              isDark={theme === 'dark'}
-            />
-            {sceneContent}
-          </Canvas>
+        {/* Responsive 3D Canvas Container + Docked-on-Mobile / Floating-on-Desktop Transport Bar */}
+        <div className="relative flex flex-col lg:min-h-0 lg:flex-1">
+          <div className="relative h-[46dvh] min-h-[260px] max-h-[440px] w-full sm:h-[450px] sm:max-h-none lg:h-full lg:flex-1">
+            <Canvas shadows dpr={[1, 2]} camera={{ position: cameraPosition, fov: 42 }}>
+              <StudioRig
+                preset={cameraPreset}
+                presetVersion={presetVersion}
+                target={cameraTarget}
+                distance={cameraDistance}
+                isDark={theme === 'dark'}
+              />
+              {sceneContent}
+            </Canvas>
 
-          {/* Compact Telemetry HUD */}
-          <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-3 py-1.5 text-xs backdrop-blur-md">
-            {telemetryHud}
+            {/* Compact Telemetry HUD */}
+            <div className="pointer-events-none absolute left-2.5 right-2.5 top-2.5 flex max-w-[calc(100%-1.25rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-2.5 py-1.5 text-[11px] backdrop-blur-md sm:left-3 sm:right-auto sm:top-3 sm:gap-x-4 sm:px-3 sm:text-xs">
+              {telemetryHud}
+            </div>
           </div>
 
-          {/* Floating Playback & Camera Transport Bar */}
-          <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 px-3 py-2 shadow-xl backdrop-blur-md">
-            <div className="flex items-center gap-1.5">
+          {/* Playback & Camera Transport Bar (docked below canvas on mobile so it never hides the 3D rig; floating on md+) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3 py-2 md:absolute md:bottom-3 md:left-3 md:right-3 md:rounded-xl md:border md:shadow-xl md:backdrop-blur-md">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={onToggleRun}
@@ -226,7 +228,7 @@ export function LabStudioShell({
               <button
                 type="button"
                 onClick={onToggleVectors}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs ${
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs sm:px-2.5 ${
                   showVectors
                     ? 'border-sky-400/40 bg-sky-500/15 text-sky-300'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
@@ -252,7 +254,7 @@ export function LabStudioShell({
               )}
 
               <div className="flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5 text-[11px]">
-                <Compass className="mx-1.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
+                <Compass className="mx-1 hidden h-3.5 w-3.5 text-[var(--text-muted)] sm:block" />
                 {(['orbit', 'front', 'side', 'top'] as CameraPreset[]).map((preset) => (
                   <button
                     key={preset}
@@ -261,7 +263,7 @@ export function LabStudioShell({
                       setCameraPreset(preset);
                       setPresetVersion((v) => v + 1);
                     }}
-                    className={`rounded px-2 py-1 capitalize ${
+                    className={`rounded px-1.5 py-1 capitalize sm:px-2 ${
                       cameraPreset === preset
                         ? 'bg-[var(--bg-elevated)] font-semibold text-[var(--text-primary)]'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -277,8 +279,8 @@ export function LabStudioShell({
       </div>
 
       {/* Right Docked Instrument Inspector */}
-      <aside className="flex w-full flex-col border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:w-[440px] lg:border-l lg:border-t-0">
-        <div className="grid grid-cols-4 border-b border-[var(--border-subtle)] text-xs font-medium">
+      <aside className="flex w-full shrink-0 flex-col border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:w-[380px] lg:border-l lg:border-t-0 xl:w-[420px] 2xl:w-[450px]">
+        <div className="grid grid-cols-4 border-b border-[var(--border-subtle)] text-[11px] font-medium sm:text-xs">
           {(
             [
               ['controls', 'Controls'],
@@ -291,7 +293,7 @@ export function LabStudioShell({
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className={`border-b-2 py-2.5 text-center transition-colors ${
+              className={`border-b-2 px-1 py-2.5 text-center transition-colors ${
                 activeTab === id
                   ? 'border-sky-400 text-sky-400'
                   : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'

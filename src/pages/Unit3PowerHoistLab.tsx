@@ -193,20 +193,20 @@ export function Unit3PowerHoistLab({ onSwitchLab }: { onSwitchLab: (labId: strin
   );
 
   return (
-    <div className="flex min-h-[calc(100vh-3.5rem)] flex-col bg-[var(--bg-canvas)] lg:h-[calc(100vh-3.5rem)] lg:flex-row lg:overflow-hidden">
+    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[var(--bg-canvas)] lg:h-[calc(100dvh-3.5rem)] lg:flex-row lg:overflow-hidden">
       {/* Left 3D Viewport */}
-      <div className="relative flex flex-1 flex-col lg:min-h-0">
-        <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-4 py-2.5">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
+      <div className="relative flex min-w-0 flex-1 flex-col lg:min-h-0">
+        <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3 py-2 sm:px-4 sm:py-2.5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="rounded bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-400">
                 Unit 3 · Topics 3.2, 3.5
               </span>
-              <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
+              <span className="font-mono-num hidden text-[11px] text-[var(--text-muted)] sm:inline">
                 LO: 3.2.A, 3.5.A · Work–Energy &amp; Power
               </span>
             </div>
-            <h1 className="font-display mt-0.5 text-base font-bold text-[var(--text-primary)] sm:text-lg">
+            <h1 className="font-display mt-0.5 text-sm font-bold text-[var(--text-primary)] sm:text-lg">
               {lab.title}
             </h1>
           </div>
@@ -214,13 +214,13 @@ export function Unit3PowerHoistLab({ onSwitchLab }: { onSwitchLab: (labId: strin
           <button
             type="button"
             onClick={() => onSwitchLab('lab-3-1')}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-sky-400/50 hover:text-[var(--text-primary)]"
+            className="shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-sky-400/50 hover:text-[var(--text-primary)] sm:text-xs"
           >
             Switch to Lab 3.1 (Spring-Ramp &amp; Potential)
           </button>
         </div>
 
-        <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 px-4 py-2">
+        <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 px-3 py-2 sm:px-4">
           <div className="flex flex-wrap items-center gap-1.5">
             {lab.modes.map((m) => (
               <button
@@ -247,62 +247,64 @@ export function Unit3PowerHoistLab({ onSwitchLab }: { onSwitchLab: (labId: strin
           </div>
         </div>
 
-        {/* Full-Height 3D Canvas Container */}
-        <div className="relative h-[430px] w-full sm:h-[490px] lg:h-auto lg:flex-1">
-          <Canvas shadows dpr={[1, 2]} camera={{ position: [1.5, 3.1, 7.6], fov: 42 }}>
-            <StudioRig
-              preset={cameraPreset}
-              presetVersion={presetVersion}
-              target={[3.4, 0.9, 0]}
-              distance={7.8}
-              isDark={theme === 'dark'}
-            />
-            <PowerHoistScene
-              params={params}
-              state={simState}
-              derived={derived}
-              showVectors={showVectors}
-              showVectorLabels={showVectorLabels}
-            />
-          </Canvas>
+        {/* Responsive 3D Canvas Container + Docked-on-Mobile / Floating-on-Desktop Transport Bar */}
+        <div className="relative flex flex-col lg:min-h-0 lg:flex-1">
+          <div className="relative h-[46dvh] min-h-[260px] max-h-[440px] w-full sm:h-[450px] sm:max-h-none lg:h-full lg:flex-1">
+            <Canvas shadows dpr={[1, 2]} camera={{ position: [1.5, 3.1, 7.6], fov: 42 }}>
+              <StudioRig
+                preset={cameraPreset}
+                presetVersion={presetVersion}
+                target={[3.4, 0.9, 0]}
+                distance={7.8}
+                isDark={theme === 'dark'}
+              />
+              <PowerHoistScene
+                params={params}
+                state={simState}
+                derived={derived}
+                showVectors={showVectors}
+                showVectorLabels={showVectorLabels}
+              />
+            </Canvas>
 
-          {/* Compact LaTeX Telemetry HUD */}
-          <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-3 py-1.5 text-xs backdrop-blur-md">
-            <span className="flex items-center gap-1">
-              <MathFormula latex="d =" className="text-[var(--text-muted)]" />
-              <span className="font-mono-num font-semibold text-[var(--text-primary)]">
-                {simState.x.toFixed(2)} m
+            {/* Compact LaTeX Telemetry HUD */}
+            <div className="pointer-events-none absolute left-2.5 right-2.5 top-2.5 flex max-w-[calc(100%-1.25rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-2.5 py-1.5 text-[11px] backdrop-blur-md sm:left-3 sm:right-auto sm:top-3 sm:gap-x-4 sm:px-3 sm:text-xs">
+              <span className="flex items-center gap-1">
+                <MathFormula latex="d =" className="text-[var(--text-muted)]" />
+                <span className="font-mono-num font-semibold text-[var(--text-primary)]">
+                  {simState.x.toFixed(2)} m
+                </span>
               </span>
-            </span>
-            <span className="flex items-center gap-1">
-              <MathFormula latex="v =" className="text-[var(--text-muted)]" />
-              <span className="font-mono-num font-semibold text-cyan-400">
-                {simState.v.toFixed(2)} m/s
+              <span className="flex items-center gap-1">
+                <MathFormula latex="v =" className="text-[var(--text-muted)]" />
+                <span className="font-mono-num font-semibold text-cyan-400">
+                  {simState.v.toFixed(2)} m/s
+                </span>
               </span>
-            </span>
-            <span className="flex items-center gap-1">
-              <MathFormula latex="W_{\text{app}} =" className="text-[var(--text-muted)]" />
-              <span className="font-mono-num font-semibold text-amber-300">
-                {simState.wApplied.toFixed(1)} J
+              <span className="flex items-center gap-1">
+                <MathFormula latex="W_{\text{app}} =" className="text-[var(--text-muted)]" />
+                <span className="font-mono-num font-semibold text-amber-300">
+                  {simState.wApplied.toFixed(1)} J
+                </span>
               </span>
-            </span>
-            <span className="flex items-center gap-1">
-              <MathFormula latex="P_{\text{inst}} =" className="text-[var(--text-muted)]" />
-              <span className="font-mono-num font-semibold text-emerald-400">
-                {derived.pInst.toFixed(1)} W
+              <span className="flex items-center gap-1">
+                <MathFormula latex="P_{\text{inst}} =" className="text-[var(--text-muted)]" />
+                <span className="font-mono-num font-semibold text-emerald-400">
+                  {derived.pInst.toFixed(1)} W
+                </span>
               </span>
-            </span>
-            <span className="flex items-center gap-1">
-              <MathFormula latex="P_{\text{avg}} =" className="text-[var(--text-muted)]" />
-              <span className="font-mono-num font-semibold text-sky-400">
-                {derived.pAvg.toFixed(1)} W
+              <span className="flex items-center gap-1">
+                <MathFormula latex="P_{\text{avg}} =" className="text-[var(--text-muted)]" />
+                <span className="font-mono-num font-semibold text-sky-400">
+                  {derived.pAvg.toFixed(1)} W
+                </span>
               </span>
-            </span>
+            </div>
           </div>
 
           {/* Playback Bar */}
-          <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 px-3 py-2 shadow-xl backdrop-blur-md">
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3 py-2 md:absolute md:bottom-3 md:left-3 md:right-3 md:rounded-xl md:border md:shadow-xl md:backdrop-blur-md">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setRunning((r) => !r)}
@@ -369,7 +371,7 @@ export function Unit3PowerHoistLab({ onSwitchLab }: { onSwitchLab: (labId: strin
                 </button>
               )}
               <div className="flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5 text-[11px]">
-                <Compass className="mx-1.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
+                <Compass className="mx-1 hidden h-3.5 w-3.5 text-[var(--text-muted)] sm:block" />
                 {(['orbit', 'front', 'side', 'top'] as CameraPreset[]).map((preset) => (
                   <button
                     key={preset}
@@ -378,7 +380,7 @@ export function Unit3PowerHoistLab({ onSwitchLab }: { onSwitchLab: (labId: strin
                       setCameraPreset(preset);
                       setPresetVersion((v) => v + 1);
                     }}
-                    className={`rounded px-2 py-1 capitalize ${
+                    className={`rounded px-1.5 py-1 capitalize sm:px-2 ${
                       cameraPreset === preset
                         ? 'bg-[var(--bg-elevated)] font-semibold text-[var(--text-primary)]'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -394,8 +396,8 @@ export function Unit3PowerHoistLab({ onSwitchLab }: { onSwitchLab: (labId: strin
       </div>
 
       {/* Right Docked Instrument Inspector */}
-      <aside className="flex w-full flex-col border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:w-[440px] lg:border-l lg:border-t-0">
-        <div className="grid grid-cols-4 border-b border-[var(--border-subtle)] text-xs font-medium">
+      <aside className="flex w-full shrink-0 flex-col border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:w-[380px] lg:border-l lg:border-t-0 xl:w-[420px] 2xl:w-[450px]">
+        <div className="grid grid-cols-4 border-b border-[var(--border-subtle)] text-[11px] font-medium sm:text-xs">
           {(
             [
               ['controls', 'Controls'],
@@ -408,7 +410,7 @@ export function Unit3PowerHoistLab({ onSwitchLab }: { onSwitchLab: (labId: strin
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className={`border-b-2 py-2.5 text-center transition-colors ${
+              className={`border-b-2 px-1 py-2.5 text-center transition-colors ${
                 activeTab === id
                   ? 'border-sky-400 text-sky-400'
                   : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'

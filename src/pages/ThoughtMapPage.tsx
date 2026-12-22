@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import {
+  ArrowRight,
   CheckCircle2,
+  ChevronDown,
   Circle,
   Clock,
   Expand,
   GitBranch,
+  List,
   Minimize2,
+  Network,
   RotateCcw,
   Search,
 } from 'lucide-react';
-import { CED_UNITS, LAB_DEFINITIONS } from '../curriculum/cedData';
+import { CED_UNITS, getLabById, LAB_DEFINITIONS } from '../curriculum/cedData';
 import type { CourseId } from '../curriculum/types';
 import { MathFormula } from '../components/MathFormula';
 import { useProgress } from '../store/progressStore';
@@ -67,12 +71,16 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedUnits, setExpandedUnits] = useState<Set<number>>(() => new Set());
   const [showConceptLinks, setShowConceptLinks] = useState(true);
+  const [viewMode, setViewMode] = useState<'graph' | 'list'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 'list' : 'graph',
+  );
   const [hoveredNode, setHoveredNode] = useState<GraphNode | null>(null);
   const [hoveredEdge, setHoveredEdge] = useState<GraphEdge | null>(null);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const gRef = useRef<SVGGElement | null>(null);
+  const boundsRef = useRef({ minX: -400, maxX: 400, minY: -250, maxY: 250 });
 
   const { nodes, edges, bounds } = useMemo(
     () =>
@@ -87,6 +95,7 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
   );
 
   const nodeById = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  boundsRef.current = bounds;
 
   const fitToBounds = useCallback(
     (
@@ -101,13 +110,13 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
       const { width, height } = svgEl.getBoundingClientRect();
       if (width <= 0 || height <= 0) return;
 
-      const padX = 28;
-      const padTop = 24;
-      const padBottom = 38;
+      const padX = width < 500 ? 12 : 28;
+      const padTop = width < 500 ? 14 : 24;
+      const padBottom = width < 500 ? 20 : 38;
       const boxW = Math.max(1, targetBounds.maxX - targetBounds.minX);
       const boxH = Math.max(1, targetBounds.maxY - targetBounds.minY);
       const scale = Math.max(
-        0.22,
+        0.12,
         Math.min((width - padX * 2) / boxW, (height - padTop - padBottom) / boxH, maxScale),
       );
 
@@ -128,8 +137,9 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
     [],
   );
 
-  // Attach D3 zoom & pan to SVG
+  // Attach D3 zoom & pan + ResizeObserver to SVG whenever Graph view is active
   useEffect(() => {
+    if (viewMode !== 'graph') return;
     const svgEl = svgRef.current;
     const gEl = gRef.current;
     if (!svgEl || !gEl) return;
@@ -139,26 +149,60 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
 
     const zoom = d3
       .zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.18, 2.8])
+      .scaleExtent([0.1, 2.8])
       .on('zoom', (event) => {
         g.attr('transform', event.transform.toString());
       });
 
     zoomBehaviorRef.current = zoom;
     svg.call(zoom);
+    fitToBounds(boundsRef.current, false);
+
+    let rafId = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        fitToBounds(boundsRef.current, false);
+      });
+    });
+    ro.observe(svgEl);
 
     return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
       svg.on('.zoom', null);
     };
-  }, []);
+  }, [viewMode, fitToBounds]);
 
   // Auto-fit smoothly whenever visible graph footprint changes
   const hasFittedRef = useRef(false);
   useEffect(() => {
+    if (viewMode !== 'graph') return;
     const animate = hasFittedRef.current;
     hasFittedRef.current = true;
     fitToBounds(bounds, animate);
-  }, [bounds, fitToBounds]);
+  }, [bounds, fitToBounds, viewMode]);
+
+  const filteredMobileUnits = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return CED_UNITS.filter((u) => {
+      if (courseFilter !== 'all' && u.courseId !== courseFilter) return false;
+      if (unitFilter !== 'all' && u.unitNumber !== unitFilter) return false;
+      if (!q) return true;
+      return (
+        u.title.toLowerCase().includes(q) ||
+        `unit ${u.unitNumber}`.includes(q) ||
+        u.governingLaw.toLowerCase().includes(q) ||
+        u.topics.some(
+          (t) =>
+            t.title.toLowerCase().includes(q) ||
+            t.code.toLowerCase().includes(q) ||
+            t.governingLaw.toLowerCase().includes(q),
+        ) ||
+        u.labIds.some((id) => getLabById(id)?.title.toLowerCase().includes(q))
+      );
+    });
+  }, [courseFilter, unitFilter, searchQuery]);
 
   const resetZoom = () => fitToBounds(bounds, true);
 
@@ -222,10 +266,10 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
   }, [conceptEdges, hoveredNode, nodeById]);
 
   return (
-    <div className="relative flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden bg-[var(--bg-canvas)]">
+    <div className="relative flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden bg-[var(--bg-canvas)]">
       {/* Top Filter Toolbar */}
-      <div className="z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-4 py-2.5 backdrop-blur-md">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3 py-2 backdrop-blur-md sm:gap-3 sm:px-4 sm:py-2.5">
+        <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
           <div className="flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5 text-xs">
             {(['all', 'ap1', 'ap2'] as const).map((c) => (
               <button
@@ -235,7 +279,7 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
                   setCourseFilter(c);
                   setUnitFilter('all');
                 }}
-                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                className={`rounded-md px-2 py-1 font-medium transition-colors sm:px-2.5 ${
                   courseFilter === c
                     ? c === 'ap2'
                       ? 'bg-amber-500/20 text-amber-400'
@@ -243,7 +287,12 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {c === 'all' ? 'All Courses (15 Units)' : c === 'ap1' ? 'AP Physics 1' : 'AP Physics 2'}
+                <span className="sm:hidden">
+                  {c === 'all' ? 'All (15)' : c === 'ap1' ? 'AP 1' : 'AP 2'}
+                </span>
+                <span className="hidden sm:inline">
+                  {c === 'all' ? 'All Courses (15 Units)' : c === 'ap1' ? 'AP Physics 1' : 'AP Physics 2'}
+                </span>
               </button>
             ))}
           </div>
@@ -256,7 +305,7 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
               setUnitFilter(val);
               if (val !== 'all') setExpandedUnits(new Set([val]));
             }}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+            className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] sm:max-w-[230px] sm:flex-none"
           >
             <option value="all">All Units</option>
             {CED_UNITS.filter((u) => courseFilter === 'all' || u.courseId === courseFilter).map(
@@ -268,19 +317,46 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
             )}
           </select>
 
-          <div className="relative">
+          <div className="relative min-w-[160px] flex-1 sm:flex-none">
             <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-muted)]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search topic, law, or lab..."
-              className="w-52 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-1.5 pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:w-64"
+              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-1.5 pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:w-56 lg:w-64"
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs sm:gap-2">
+          <div className="flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5 md:hidden">
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium ${
+                viewMode === 'list'
+                  ? 'bg-sky-500/20 text-sky-400'
+                  : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              <List className="h-3 w-3" />
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('graph')}
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium ${
+                viewMode === 'graph'
+                  ? 'bg-sky-500/20 text-sky-400'
+                  : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              <Network className="h-3 w-3" />
+              Graph
+            </button>
+          </div>
+
           <span className="hidden items-center gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[var(--text-secondary)] xl:flex">
             <span className="flex items-center gap-1">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
@@ -301,24 +377,26 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
             </span>
           </span>
 
-          <button
-            type="button"
-            onClick={() => setShowConceptLinks((v) => !v)}
-            className={`flex items-center gap-1 rounded-lg border px-2.5 py-1.5 transition-colors ${
-              showConceptLinks
-                ? 'border-sky-500/40 bg-sky-500/10 text-sky-400'
-                : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-            title="Toggle cross-unit physics concept links"
-          >
-            <GitBranch className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Links</span>
-          </button>
+          {viewMode === 'graph' && (
+            <button
+              type="button"
+              onClick={() => setShowConceptLinks((v) => !v)}
+              className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 transition-colors sm:px-2.5 ${
+                showConceptLinks
+                  ? 'border-sky-500/40 bg-sky-500/10 text-sky-400'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+              title="Toggle cross-unit physics concept links"
+            >
+              <GitBranch className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Links</span>
+            </button>
+          )}
 
           <button
             type="button"
             onClick={expandAll}
-            className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:px-2.5"
             title="Expand all 15 unit clusters"
           >
             <Expand className="h-3.5 w-3.5" />
@@ -327,25 +405,135 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
           <button
             type="button"
             onClick={collapseAll}
-            className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:px-2.5"
             title="Collapse to Course → Unit overview"
           >
             <Minimize2 className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Overview</span>
           </button>
-          <button
-            type="button"
-            onClick={resetZoom}
-            className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            title="Fit graph to view"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-          </button>
+          {viewMode === 'graph' && (
+            <button
+              type="button"
+              onClick={resetZoom}
+              className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:px-2.5"
+              title="Fit graph to view"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Main D3 Interactive SVG Canvas */}
-      <div className="relative flex-1 overflow-hidden">
+      {/* Touch-Friendly List Explorer (default on mobile < 640px, toggleable on < md) */}
+      {viewMode === 'list' ? (
+        <div className="flex-1 overflow-y-auto px-3 py-3 sm:px-4">
+          <div className="mx-auto max-w-2xl space-y-3 pb-6">
+            {filteredMobileUnits.map((u) => {
+              const isExpanded = expandedUnits.has(u.unitNumber) || Boolean(searchQuery.trim());
+              const isAp1 = u.courseId === 'ap1';
+              return (
+                <div
+                  key={u.unitNumber}
+                  className="studio-surface overflow-hidden rounded-xl"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleUnitExpand(u.unitNumber)}
+                    className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={`font-display flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold ${
+                          isAp1
+                            ? isExpanded
+                              ? 'border-sky-400 bg-sky-400 text-slate-950'
+                              : 'border-sky-400 text-sky-400'
+                            : isExpanded
+                              ? 'border-amber-400 bg-amber-400 text-slate-950'
+                              : 'border-amber-400 text-amber-400'
+                        }`}
+                      >
+                        U{u.unitNumber}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="font-display text-sm font-bold text-[var(--text-primary)]">
+                          {u.title}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          {u.topics.length} topics · {u.labIds.length} 3D labs · {u.examWeight}
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform ${
+                        isExpanded ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 px-3.5 py-2.5">
+                    <div className="mb-2 overflow-x-auto overflow-y-hidden text-xs leading-relaxed text-[var(--text-primary)]">
+                      <MathFormula latex={u.equationLatex} />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      {u.labIds.map((labId) => {
+                        const lab = getLabById(labId);
+                        if (!lab) return null;
+                        return (
+                          <button
+                            key={labId}
+                            type="button"
+                            onClick={() => onOpenLab(labId)}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-left text-xs font-medium text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-emerald-400 text-[9px] font-bold text-emerald-300">
+                                3D
+                              </span>
+                              <span className="truncate">{lab.title}</span>
+                            </span>
+                            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {isExpanded && (
+                      <div className="mt-2.5 space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                          CED Topics
+                        </div>
+                        {u.topics.map((t) => (
+                          <button
+                            key={t.code}
+                            type="button"
+                            onClick={() => onOpenLab(t.labId)}
+                            className="flex w-full items-center justify-between gap-2 rounded-lg bg-[var(--bg-surface)] px-2.5 py-1.5 text-left text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          >
+                            <span className="min-w-0">
+                              <span
+                                className={`font-mono-num mr-1.5 font-semibold ${
+                                  isAp1 ? 'text-sky-400' : 'text-amber-400'
+                                }`}
+                              >
+                                {t.code}
+                              </span>
+                              <span>{t.title}</span>
+                            </span>
+                            <ArrowRight className="h-3 w-3 shrink-0 opacity-60" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        /* Main D3 Interactive SVG Canvas */
+        <div className="relative flex-1 overflow-hidden">
         <svg
           ref={svgRef}
           className="h-full w-full cursor-grab active:cursor-grabbing"
@@ -617,7 +805,7 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
 
         {/* Bottom-Center Hover Equation & Law Inspector (docked in open central corridor, never covers circles) */}
         {(hoveredNode || hoveredEdge) && (
-          <div className="studio-surface pointer-events-none absolute bottom-3 left-1/2 z-30 w-[420px] max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl px-4 py-2.5 shadow-2xl">
+          <div className="studio-surface pointer-events-none absolute bottom-3 left-1/2 z-30 w-[min(420px,calc(100vw-1.5rem))] -translate-x-1/2 rounded-xl px-4 py-2.5 shadow-2xl">
             {hoveredNode ? (
               <>
                 <div className="flex items-center justify-between gap-2">
@@ -704,6 +892,7 @@ export function ThoughtMapPage({ initialCourseFilter = 'all', onOpenLab }: Thoug
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
