@@ -6,7 +6,6 @@ export interface Projectile2DParams {
   mode: Projectile2DMode;
   launchSpeed: number; // m/s (2 .. 18)
   launchAngleDeg: number; // deg (0 .. 90)
-  cartLaunchAngleDeg: number; // deg (15 .. 165, relative to moving cart; 90 = vertical)
   launchHeight: number; // m (0 .. 5)
   gravity: number; // m/s^2 (1.62 .. 20)
   mass: number; // kg
@@ -43,7 +42,6 @@ export const DEFAULT_PROJECTILE_2D_PARAMS: Projectile2DParams = {
   mode: 'projectile',
   launchSpeed: 10.0,
   launchAngleDeg: 45,
-  cartLaunchAngleDeg: 90,
   launchHeight: 0,
   gravity: 9.81,
   mass: 1.0,
@@ -55,14 +53,12 @@ export const DEFAULT_PROJECTILE_2D_PARAMS: Projectile2DParams = {
 
 export function createInitialProjectile2DState(params: Projectile2DParams): Projectile2DState {
   if (params.mode === 'relative-frame') {
-    const cartRad = ((params.cartLaunchAngleDeg ?? 90) * Math.PI) / 180;
-    const relVx = Math.abs(cartRad - Math.PI / 2) < 1e-9 ? 0 : params.launchSpeed * Math.cos(cartRad);
-    const vy = params.launchSpeed * Math.sin(cartRad);
+    const vy = params.launchSpeed;
     return {
       t: 0,
       x: 0,
       y: 0.55,
-      vx: params.cartVelocity + relVx,
+      vx: params.cartVelocity,
       vy,
       cartX: 0,
       maxY: 0.55,
@@ -103,14 +99,9 @@ export function computeProjectile2DDerived(
   const relVx = state.vx - params.cartVelocity;
 
   const rad = (params.launchAngleDeg * Math.PI) / 180;
-  const cartRad = ((params.cartLaunchAngleDeg ?? 90) * Math.PI) / 180;
-  const relV0x = Math.abs(cartRad - Math.PI / 2) < 1e-9 ? 0 : params.launchSpeed * Math.cos(cartRad);
   const projV0x = Math.abs(rad - Math.PI / 2) < 1e-9 ? 0 : params.launchSpeed * Math.cos(rad);
-  const v0x = params.mode === 'relative-frame' ? params.cartVelocity + relV0x : projV0x;
-  const v0y =
-    params.mode === 'relative-frame'
-      ? params.launchSpeed * Math.sin(cartRad)
-      : params.launchSpeed * Math.sin(rad);
+  const v0x = params.mode === 'relative-frame' ? params.cartVelocity : projV0x;
+  const v0y = params.mode === 'relative-frame' ? params.launchSpeed : params.launchSpeed * Math.sin(rad);
   const y0 = params.mode === 'relative-frame' ? 0.55 : params.launchHeight;
   const floorY = params.mode === 'relative-frame' ? 0.55 : 0;
 

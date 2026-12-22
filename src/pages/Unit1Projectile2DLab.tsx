@@ -31,7 +31,6 @@ const INITIAL_LAUNCH_KEYS = new Set<keyof Projectile2DParams>([
   'mode',
   'launchSpeed',
   'launchAngleDeg',
-  'cartLaunchAngleDeg',
   'launchHeight',
   'cartVelocity',
 ]);
@@ -291,19 +290,6 @@ export function Unit1Projectile2DLab({ onSwitchLab }: { onSwitchLab: (labId: str
               </>
             ) : (
               <>
-                <ParamControl
-                  id="p2-cart-ang"
-                  label="Cart Launch Angle"
-                  symbolLatex="\theta_{\text{rel}}"
-                  value={params.cartLaunchAngleDeg}
-                  min={15}
-                  max={165}
-                  step={1}
-                  unit="deg"
-                  unitLatex="^\circ"
-                  cedTag="1.4.A"
-                  onChange={(v) => updateParam('cartLaunchAngleDeg', v)}
-                />
                 <ParamControl
                   id="p2-cartv"
                   label="Cart Frame Velocity"

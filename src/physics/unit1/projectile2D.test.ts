@@ -62,28 +62,6 @@ describe('Unit 1 Lab 1.2 — 2D Projectile & Relative Reference Frame Physics', 
     expect(s.vy).toBeCloseTo(-p.launchSpeed, 2);
   });
 
-  it('supports angled Galilean velocity addition in relative-frame mode (vx = v_cart + v0 cos θ_rel)', () => {
-    const p: Projectile2DParams = {
-      ...DEFAULT_PROJECTILE_2D_PARAMS,
-      mode: 'relative-frame',
-      launchSpeed: 10.0,
-      cartLaunchAngleDeg: 60,
-      cartVelocity: 3.0,
-      gravity: 9.81,
-      dragEnabled: false,
-    };
-    let s = createInitialProjectile2DState(p);
-    expect(s.vx).toBeCloseTo(3.0 + 10.0 * Math.cos(Math.PI / 3), 5);
-    expect(s.vy).toBeCloseTo(10.0 * Math.sin(Math.PI / 3), 5);
-    for (let i = 0; i < 1200 && !s.landed; i++) {
-      s = stepProjectile2D(s, p, 1 / 240);
-    }
-    expect(s.landed).toBe(true);
-    const derived = computeProjectile2DDerived(s, p);
-    expect(s.x).toBeCloseTo(derived.analyticalRange, 2);
-    expect(derived.relVx).toBeCloseTo(5.0, 2);
-  });
-
   it('handles immediate ground contact when launched horizontally from ground level (y0 = 0, θ = 0)', () => {
     const p: Projectile2DParams = {
       ...DEFAULT_PROJECTILE_2D_PARAMS,
