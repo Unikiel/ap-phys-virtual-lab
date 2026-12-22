@@ -23,6 +23,7 @@ export interface CollisionTableState {
   vx2: number;
   vz2: number;
   collided: boolean;
+  reachedEdge: boolean;
   pxInitial: number;
   pzInitial: number;
   kInitial: number;
@@ -80,6 +81,7 @@ export function createInitialCollisionState(params: CollisionTableParams): Colli
     vx2: params.v2x0,
     vz2: 0,
     collided: false,
+    reachedEdge: false,
     pxInitial: px0,
     pzInitial: 0,
     kInitial: k0,
@@ -139,6 +141,8 @@ export function stepCollisionTable(
   params: CollisionTableParams,
   dt: number,
 ): CollisionTableState {
+  if (state.reachedEdge) return state;
+
   let { x1, z1, vx1, vz1, x2, z2, vx2, vz2, collided } = state;
 
   // Apply optional kinetic table friction
@@ -194,24 +198,20 @@ export function stepCollisionTable(
     z2 += nz * overlap * (params.m1 / totalM);
   }
 
-  // Keep inside table bounds
+  // Freeze cleanly when either puck reaches a table boundary so closed-system p and K remain intact
   const boundX = 5.5;
   const boundZ = 3.0;
-  if (Math.abs(x1) > boundX) {
-    x1 = Math.sign(x1) * boundX;
-    vx1 = 0;
-  }
-  if (Math.abs(x2) > boundX) {
-    x2 = Math.sign(x2) * boundX;
-    vx2 = 0;
-  }
-  if (Math.abs(z1) > boundZ) {
-    z1 = Math.sign(z1) * boundZ;
-    vz1 = 0;
-  }
-  if (Math.abs(z2) > boundZ) {
-    z2 = Math.sign(z2) * boundZ;
-    vz2 = 0;
+  const reachedEdge =
+    Math.abs(x1) >= boundX ||
+    Math.abs(x2) >= boundX ||
+    Math.abs(z1) >= boundZ ||
+    Math.abs(z2) >= boundZ;
+
+  if (reachedEdge) {
+    x1 = Math.max(-boundX, Math.min(boundX, x1));
+    x2 = Math.max(-boundX, Math.min(boundX, x2));
+    z1 = Math.max(-boundZ, Math.min(boundZ, z1));
+    z2 = Math.max(-boundZ, Math.min(boundZ, z2));
   }
 
   return {
@@ -226,5 +226,6 @@ export function stepCollisionTable(
     vx2,
     vz2,
     collided,
+    reachedEdge,
   };
 }

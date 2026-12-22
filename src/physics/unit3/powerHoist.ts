@@ -107,7 +107,11 @@ export function computePowerHoistDerived(
     }
   }
   const fDrag = params.dragEnabled ? -params.dragCoeff * state.v * Math.abs(state.v) : 0;
-  const fNet = fParallel + fGravParallel + fFriction + fDrag;
+  let fNet = fParallel + fGravParallel + fFriction + fDrag;
+  // Backstop at x = 0 supports the sled so it cannot accelerate backward through the stop
+  if (state.x <= 0 && state.v <= 0 && fNet < 0) {
+    fNet = 0;
+  }
 
   const kEnergy = 0.5 * params.mass * state.v * state.v;
   const yWorld = state.x * Math.sin(slopeRad);
@@ -160,30 +164,40 @@ export function stepPowerHoist(
   const forceAngleRad =
     params.mode === 'power-winch' ? 0 : (params.forceAngleDeg * Math.PI) / 180;
 
+  const evalForce = (x: number, v: number) => {
+    const fApp = evaluateAppliedForce(x, params);
+    const fPar = fApp * Math.cos(forceAngleRad);
+    const fPerp = fApp * Math.sin(forceAngleRad);
+    const fN = Math.max(0, params.mass * params.gravity * Math.cos(slopeRad) - fPerp);
+    const fGrav = -params.mass * params.gravity * Math.sin(slopeRad);
+
+    const vSign = Math.abs(v) > 1e-4 ? Math.sign(v) : 0;
+    let fFric = 0;
+    if (params.frictionEnabled) {
+      if (vSign !== 0) {
+        fFric = -vSign * params.muK * fN;
+      } else {
+        const driving = fPar + fGrav;
+        const maxStatic = params.muK * fN;
+        fFric = Math.abs(driving) <= maxStatic ? -driving : -Math.sign(driving) * maxStatic;
+      }
+    }
+    const fDrag = params.dragEnabled ? -params.dragCoeff * v * Math.abs(v) : 0;
+    const fNet = fPar + fGrav + fFric + fDrag;
+    return { fPar, fFric, fDrag, fNet };
+  };
+
+  // Guard backstop BEFORE RK4 so holding against x = 0 never accumulates phantom negative work or drift
+  const { fNet: fNet0 } = evalForce(state.x, state.v);
+  if (state.x <= 0 && state.v <= 0 && fNet0 <= 0) {
+    return state;
+  }
+
   const [xNext, vNext, wAppNext, wNetNext, eThNext] = rk4Step(
     [state.x, state.v, state.wApplied, state.wNet, state.eThermal],
     dt,
     ([x, v]) => {
-      const fApp = evaluateAppliedForce(x, params);
-      const fPar = fApp * Math.cos(forceAngleRad);
-      const fPerp = fApp * Math.sin(forceAngleRad);
-      const fN = Math.max(0, params.mass * params.gravity * Math.cos(slopeRad) - fPerp);
-      const fGrav = -params.mass * params.gravity * Math.sin(slopeRad);
-
-      const vSign = Math.abs(v) > 1e-4 ? Math.sign(v) : 0;
-      let fFric = 0;
-      if (params.frictionEnabled) {
-        if (vSign !== 0) {
-          fFric = -vSign * params.muK * fN;
-        } else {
-          const driving = fPar + fGrav;
-          const maxStatic = params.muK * fN;
-          fFric = Math.abs(driving) <= maxStatic ? -driving : -Math.sign(driving) * maxStatic;
-        }
-      }
-      const fDrag = params.dragEnabled ? -params.dragCoeff * v * Math.abs(v) : 0;
-      const fNet = fPar + fGrav + fFric + fDrag;
-
+      const { fPar, fFric, fDrag, fNet } = evalForce(x, v);
       const dWApp = fPar * v;
       const dWNet = fNet * v;
       const dETh = Math.abs((fFric + fDrag) * v);

@@ -226,6 +226,7 @@ export function Unit14ThinFilmLab({ onSwitchLab }: { onSwitchLab: (labId: string
           title="Spectral Reflectance R(λ) Across Visible Light"
           xLabel="Wavelength λ (nm)"
           yLabel="Reflectance (%)"
+          xRange={[380, 700]}
           traces={[
             {
               label: 'R',

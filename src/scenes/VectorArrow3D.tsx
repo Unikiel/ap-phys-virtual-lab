@@ -35,7 +35,9 @@ export function VectorArrow3D({
 }: VectorArrow3DProps) {
   const [vx, vy, vz] = vector;
   const rawMag = Math.hypot(vx, vy, vz);
-  const length = rawMag > 0.05 ? Math.max(minLength, Math.min(rawMag * scale, maxLength)) : 0;
+  const scaledMag = rawMag * scale;
+  const length =
+    rawMag > 1e-6 && scaledMag > 0.002 ? Math.max(minLength, Math.min(scaledMag, maxLength)) : 0;
 
   const geometryData = useMemo(() => {
     if (length < 0.08 || rawMag < 1e-6) return null;

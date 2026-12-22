@@ -59,8 +59,13 @@ export function EnergyBarChart({
   return (
     <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-[var(--text-primary)]">{title}</span>
-        <span className="font-mono-num text-[10px] font-medium text-[var(--text-secondary)]">
+        <span
+          className="min-w-0 truncate text-xs font-semibold leading-4 text-[var(--text-primary)]"
+          title={title}
+        >
+          {title}
+        </span>
+        <span className="font-mono-num shrink-0 whitespace-nowrap text-[10px] font-medium leading-4 text-[var(--text-secondary)]">
           {hasNegative ? `±${maxAbs.toFixed(0)} ` : ''}
           {unitLabel}
         </span>
@@ -71,7 +76,7 @@ export function EnergyBarChart({
           const isNeg = bar.value < 0;
           return (
             <div key={bar.label} className="flex h-full flex-1 flex-col items-center justify-end">
-              <span className="font-mono-num mb-1 text-[10px] text-[var(--text-secondary)]">
+              <span className="font-mono-num mb-1 whitespace-nowrap text-[10px] leading-4 text-[var(--text-secondary)]">
                 {bar.value.toFixed(1)}
               </span>
               <div className="relative flex h-full w-full items-end justify-center rounded-md bg-[var(--bg-elevated)]/60 p-0.5">
@@ -99,7 +104,7 @@ export function EnergyBarChart({
                   />
                 )}
               </div>
-              <span className="mt-1.5 text-xs font-medium text-[var(--text-primary)]">
+              <span className="mt-1.5 flex h-5 items-center whitespace-nowrap text-xs font-medium text-[var(--text-primary)]">
                 {bar.latex ? <MathFormula latex={bar.latex} /> : bar.label}
               </span>
             </div>
@@ -162,7 +167,9 @@ export function LiveCanvasGraph({
       ctx.fillStyle = isDark ? '#0B1017' : '#F8FAFC';
       ctx.fillRect(0, 0, w, h);
 
-      const allPts = traces.flatMap((tr) => tr.values);
+      const allPts = traces
+        .flatMap((tr) => tr.values)
+        .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
       let xMin = xRange ? xRange[0] : 0;
       let xMax = xRange ? xRange[1] : Math.max(4, ...allPts.map((p) => p.x));
       if (!xRange && allPts.length > 0) {
@@ -207,33 +214,61 @@ export function LiveCanvasGraph({
         ctx.stroke();
       }
 
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padL, padT, pw, ph);
+      ctx.clip();
+
       for (const tr of traces) {
         if (tr.values.length < 2) continue;
 
         if (tr.fillArea) {
           const y0 = mapY(0);
           ctx.fillStyle = `${tr.color}2A`;
-          ctx.beginPath();
-          ctx.moveTo(mapX(tr.values[0].x), y0);
-          for (const p of tr.values) {
-            ctx.lineTo(mapX(p.x), mapY(p.y));
+          let segStart = -1;
+          for (let i = 0; i <= tr.values.length; i++) {
+            const p = tr.values[i];
+            const valid = p && Number.isFinite(p.x) && Number.isFinite(p.y);
+            if (valid && segStart === -1) {
+              segStart = i;
+            } else if (!valid && segStart !== -1) {
+              if (i - segStart >= 2) {
+                ctx.beginPath();
+                ctx.moveTo(mapX(tr.values[segStart].x), y0);
+                for (let j = segStart; j < i; j++) {
+                  ctx.lineTo(mapX(tr.values[j].x), mapY(tr.values[j].y));
+                }
+                ctx.lineTo(mapX(tr.values[i - 1].x), y0);
+                ctx.closePath();
+                ctx.fill();
+              }
+              segStart = -1;
+            }
           }
-          ctx.lineTo(mapX(tr.values[tr.values.length - 1].x), y0);
-          ctx.closePath();
-          ctx.fill();
         }
 
         ctx.strokeStyle = tr.color;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        tr.values.forEach((p, idx) => {
+        let penDown = false;
+        for (const p of tr.values) {
+          if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+            penDown = false;
+            continue;
+          }
           const px = mapX(p.x);
           const py = mapY(p.y);
-          if (idx === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
+          if (!penDown) {
+            ctx.moveTo(px, py);
+            penDown = true;
+          } else {
+            ctx.lineTo(px, py);
+          }
+        }
         ctx.stroke();
       }
+
+      ctx.restore();
 
       ctx.fillStyle = isDark ? '#8FA0B5' : '#475569';
       ctx.font = '10px Inter, sans-serif';
@@ -251,17 +286,42 @@ export function LiveCanvasGraph({
 
   return (
     <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-[var(--text-primary)]">{title}</span>
-        <div className="flex items-center gap-2.5 text-[11px]">
+      <div className="mb-2 flex flex-col gap-1">
+        <span
+          className="truncate text-xs font-semibold leading-4 text-[var(--text-primary)]"
+          title={title}
+        >
+          {title}
+        </span>
+        <div
+          className={`grid gap-x-3 gap-y-1 text-[11px] ${
+            traces.length <= 1 ? 'grid-cols-1' : 'grid-cols-2'
+          }`}
+        >
           {traces.map((tr) => {
-            const latest = tr.values[tr.values.length - 1]?.y ?? 0;
+            let latest: number | null = null;
+            for (let i = tr.values.length - 1; i >= 0; i--) {
+              if (Number.isFinite(tr.values[i].y)) {
+                latest = tr.values[i].y;
+                break;
+              }
+            }
             return (
-              <span key={tr.label} className="flex items-center gap-1 text-[var(--text-secondary)]">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tr.color }} />
-                {tr.latex ? <MathFormula latex={tr.latex} /> : tr.label}:{' '}
-                <strong className="font-mono-num text-[var(--text-primary)]">{latest.toFixed(2)}</strong>{' '}
-                <span className="text-[10px]">{tr.unit}</span>
+              <span
+                key={tr.label}
+                className="flex min-h-5 min-w-0 items-center gap-1 whitespace-nowrap leading-5 text-[var(--text-secondary)]"
+              >
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: tr.color }}
+                />
+                <span className="shrink-0">
+                  {tr.latex ? <MathFormula latex={tr.latex} /> : tr.label}:
+                </span>
+                <strong className="font-mono-num shrink-0 text-[var(--text-primary)]">
+                  {latest !== null ? latest.toFixed(2) : '—'}
+                </strong>
+                {tr.unit && <span className="shrink-0 text-[10px]">{tr.unit}</span>}
               </span>
             );
           })}

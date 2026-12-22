@@ -22,9 +22,19 @@ interface Sample2D {
   y: number;
   vx: number;
   vy: number;
+  cartX: number;
 }
 
 const FIXED_DT = 1 / 240;
+
+const INITIAL_LAUNCH_KEYS = new Set<keyof Projectile2DParams>([
+  'mode',
+  'launchSpeed',
+  'launchAngleDeg',
+  'cartLaunchAngleDeg',
+  'launchHeight',
+  'cartVelocity',
+]);
 
 export function Unit1Projectile2DLab({ onSwitchLab }: { onSwitchLab: (labId: string) => void }) {
   const lab = getLabById('lab-1-2')!;
@@ -53,28 +63,51 @@ export function Unit1Projectile2DLab({ onSwitchLab }: { onSwitchLab: (labId: str
     const initial = createInitialProjectile2DState(next);
     stateRef.current = initial;
     setSimState(initial);
-    setSamples([{ t: 0, x: initial.x, y: initial.y, vx: initial.vx, vy: initial.vy }]);
+    setSamples([
+      {
+        t: 0,
+        x: initial.x,
+        y: initial.y,
+        vx: initial.vx,
+        vy: initial.vy,
+        cartX: initial.cartX,
+      },
+    ]);
     setRunning(false);
   }, []);
 
   const updateParam = useCallback(
     <K extends keyof Projectile2DParams>(key: K, value: Projectile2DParams[K]) => {
-      setParams((prev) => {
-        const next = { ...prev, [key]: value };
-        paramsRef.current = next;
-        if (key === 'mode') {
-          resetWith(next);
-        } else if (key !== 'observerFrame' && stateRef.current.t < 1e-4) {
-          const init = createInitialProjectile2DState(next);
-          stateRef.current = init;
-          setSimState(init);
-          setSamples([{ t: 0, x: init.x, y: init.y, vx: init.vx, vy: init.vy }]);
-        }
-        return next;
-      });
+      const next = { ...paramsRef.current, [key]: value };
+      paramsRef.current = next;
+      setParams(next);
+
+      if (
+        INITIAL_LAUNCH_KEYS.has(key) ||
+        (key !== 'observerFrame' && (stateRef.current.t < 1e-4 || stateRef.current.landed))
+      ) {
+        resetWith(next);
+      }
     },
     [resetWith],
   );
+
+  const handleToggleRun = useCallback(() => {
+    if (running) {
+      setRunning(false);
+      return;
+    }
+    if (stateRef.current.landed) {
+      const fresh = createInitialProjectile2DState(paramsRef.current);
+      stateRef.current = fresh;
+      setSimState(fresh);
+      setSamples([
+        { t: 0, x: fresh.x, y: fresh.y, vx: fresh.vx, vy: fresh.vy, cartX: fresh.cartX },
+      ]);
+      if (fresh.landed) return;
+    }
+    setRunning(true);
+  }, [running]);
 
   useEffect(() => {
     if (!running) return;
@@ -101,7 +134,7 @@ export function Unit1Projectile2DLab({ onSwitchLab }: { onSwitchLab: (labId: str
         setSimState(curr);
         setSamples((prev) => [
           ...prev.slice(-359),
-          { t: curr.t, x: curr.x, y: curr.y, vx: curr.vx, vy: curr.vy },
+          { t: curr.t, x: curr.x, y: curr.y, vx: curr.vx, vy: curr.vy, cartX: curr.cartX },
         ]);
         if (curr.landed) {
           setRunning(false);
@@ -124,12 +157,13 @@ export function Unit1Projectile2DLab({ onSwitchLab }: { onSwitchLab: (labId: str
     setSimState(curr);
     setSamples((prev) => [
       ...prev.slice(-359),
-      { t: curr.t, x: curr.x, y: curr.y, vx: curr.vx, vy: curr.vy },
+      { t: curr.t, x: curr.x, y: curr.y, vx: curr.vx, vy: curr.vy, cartX: curr.cartX },
     ]);
   };
 
   const derived = useMemo(() => computeProjectile2DDerived(simState, params), [simState, params]);
   const isRel = params.mode === 'relative-frame';
+  const isCartFrame = isRel && params.observerFrame === 'cart';
 
   return (
     <LabStudioShell
@@ -152,7 +186,7 @@ export function Unit1Projectile2DLab({ onSwitchLab }: { onSwitchLab: (labId: str
       cameraTarget={[4.8, 2.0, 0]}
       cameraDistance={11.8}
       running={running}
-      onToggleRun={() => setRunning((r) => !r)}
+      onToggleRun={handleToggleRun}
       onStep={handleStep}
       slowMo={slowMo}
       onToggleSlowMo={() => setSlowMo((s) => !s)}
@@ -235,7 +269,7 @@ export function Unit1Projectile2DLab({ onSwitchLab }: { onSwitchLab: (labId: str
                   symbolLatex="\theta"
                   value={params.launchAngleDeg}
                   min={0}
-                  max={85}
+                  max={90}
                   step={1}
                   unit="deg"
                   unitLatex="^\circ"
@@ -257,6 +291,19 @@ export function Unit1Projectile2DLab({ onSwitchLab }: { onSwitchLab: (labId: str
               </>
             ) : (
               <>
+                <ParamControl
+                  id="p2-cart-ang"
+                  label="Cart Launch Angle"
+                  symbolLatex="\theta_{\text{rel}}"
+                  value={params.cartLaunchAngleDeg}
+                  min={15}
+                  max={165}
+                  step={1}
+                  unit="deg"
+                  unitLatex="^\circ"
+                  cedTag="1.4.A"
+                  onChange={(v) => updateParam('cartLaunchAngleDeg', v)}
+                />
                 <ParamControl
                   id="p2-cartv"
                   label="Cart Frame Velocity"
@@ -342,16 +389,16 @@ export function Unit1Projectile2DLab({ onSwitchLab }: { onSwitchLab: (labId: str
       graphsTab={
         <>
           <LiveCanvasGraph
-            title="Trajectory y vs. x"
-            xLabel="Horizontal x (m)"
+            title={isCartFrame ? 'Trajectory y vs. x (Cart Frame)' : 'Trajectory y vs. x'}
+            xLabel={isCartFrame ? 'Relative Horizontal x_rel (m)' : 'Horizontal x (m)'}
             yLabel="Height y (m)"
             traces={[
               {
-                label: 'y(x)',
-                latex: 'y(x)',
+                label: isCartFrame ? 'y(x_rel)' : 'y(x)',
+                latex: isCartFrame ? 'y(x_{\\text{rel}})' : 'y(x)',
                 color: '#38BDF8',
                 unit: 'm',
-                values: samples.map((s) => ({ x: s.x, y: s.y })),
+                values: samples.map((s) => ({ x: isCartFrame ? s.x - s.cartX : s.x, y: s.y })),
               },
             ]}
           />
@@ -382,30 +429,57 @@ export function Unit1Projectile2DLab({ onSwitchLab }: { onSwitchLab: (labId: str
         <div className="space-y-3">
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
             <div className="mb-1 text-[11px] font-semibold text-emerald-400">
-              Topic 1.5 · Horizontal Component (Constant Velocity)
+              {params.dragEnabled
+                ? 'Non-Ideal Horizontal Motion (Air Drag Active)'
+                : 'Topic 1.5 · Horizontal Component (Constant Velocity)'}
             </div>
-            <MathFormula
-              displayMode
-              latex={`x = v_{x0}t = (${simState.vx.toFixed(2)})(${simState.t.toFixed(2)}) = ${simState.x.toFixed(2)}\\text{ m}`}
-            />
+            {params.dragEnabled ? (
+              <MathFormula
+                displayMode
+                latex={`a_x = -\\frac{c_d}{m}|\\vec{v}|v_x = ${derived.ax.toFixed(2)}\\text{ m/s}^2,\\quad v_x = ${simState.vx.toFixed(2)}\\text{ m/s}`}
+              />
+            ) : (
+              <MathFormula
+                displayMode
+                latex={`x = v_{x0}t = (${simState.vx.toFixed(2)})(${simState.t.toFixed(2)}) = ${simState.x.toFixed(2)}\\text{ m}`}
+              />
+            )}
           </div>
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
             <div className="mb-1 text-[11px] font-semibold text-violet-400">
-              Topic 1.5 · Vertical Component (Free Fall)
+              {params.dragEnabled
+                ? 'Non-Ideal Vertical Motion (Gravity + Air Drag)'
+                : 'Topic 1.5 · Vertical Component (Free Fall)'}
             </div>
-            <MathFormula
-              displayMode
-              latex={`y = y_0 + v_{y0}t - \\frac{1}{2}gt^2 = ${simState.y.toFixed(2)}\\text{ m}`}
-            />
+            {params.dragEnabled ? (
+              <MathFormula
+                displayMode
+                latex={`a_y = -g - \\frac{c_d}{m}|\\vec{v}|v_y = ${derived.ay.toFixed(2)}\\text{ m/s}^2,\\quad v_y = ${simState.vy.toFixed(2)}\\text{ m/s}`}
+              />
+            ) : (
+              <MathFormula
+                displayMode
+                latex={`y = y_0 + v_{y0}t - \\frac{1}{2}gt^2 = ${simState.y.toFixed(2)}\\text{ m}`}
+              />
+            )}
           </div>
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
             <div className="mb-1 text-[11px] font-semibold text-amber-400">
-              {isRel ? 'Topic 1.4 · Galilean Relative Velocity' : 'Topic 1.5 · Ideal Range & Apex'}
+              {isRel
+                ? 'Topic 1.4 · Galilean Relative Velocity'
+                : params.dragEnabled
+                  ? 'Drag-Shortened Trajectory vs. Ideal Vacuum'
+                  : 'Topic 1.5 · Ideal Range & Apex'}
             </div>
             {isRel ? (
               <MathFormula
                 displayMode
                 latex={`v_{x,\\text{ground}} = v_{x,\\text{rel}} + v_{\\text{cart}} = ${derived.relVx.toFixed(2)} + ${params.cartVelocity.toFixed(2)} = ${simState.vx.toFixed(2)}\\text{ m/s}`}
+              />
+            ) : params.dragEnabled ? (
+              <MathFormula
+                displayMode
+                latex={`x = ${simState.x.toFixed(2)}\\text{ m}\\;(\\text{Ideal } R = ${derived.analyticalRange.toFixed(2)}\\text{ m}),\\quad y_{\\max} = ${simState.maxY.toFixed(2)}\\text{ m}`}
               />
             ) : (
               <MathFormula

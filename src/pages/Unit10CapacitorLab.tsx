@@ -19,6 +19,8 @@ const DIELECTRICS = [
   { label: 'Mica (6.0)', kappa: 6.0 },
 ];
 
+const SEP_X_RANGE: [number, number] = [2, 18];
+
 export function Unit10CapacitorLab({ onSwitchLab }: { onSwitchLab: (labId: string) => void }) {
   const lab = getLabById('lab-10-3')!;
   const { markLabInProgress } = useProgress();
@@ -229,6 +231,7 @@ export function Unit10CapacitorLab({ onSwitchLab }: { onSwitchLab: (labId: strin
             <EnergyBarChart
               title="Live Capacitor State (Scaled Readout)"
               unitLabel="pF · V · nJ"
+              maxScale={300}
               bars={[
                 { label: 'C', latex: 'C\\,(\\text{pF})', value: derived.capacitancePF, color: '#38BDF8' },
                 { label: 'V', latex: '\\Delta V\\,(\\text{V})', value: derived.voltageV, color: '#FACC15' },
@@ -321,6 +324,7 @@ export function Unit10CapacitorLab({ onSwitchLab }: { onSwitchLab: (labId: strin
           title={`Stored Energy vs. Plate Separation (${params.batteryConnected ? 'Const ΔV' : 'Const Q'})`}
           xLabel="Plate Separation d (mm)"
           yLabel="Stored Energy (nJ)"
+          xRange={SEP_X_RANGE}
           traces={[
             {
               label: 'U_C',

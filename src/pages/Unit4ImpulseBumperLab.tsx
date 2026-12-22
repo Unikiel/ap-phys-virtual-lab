@@ -134,10 +134,14 @@ export function Unit4ImpulseBumperLab({ onSwitchLab }: { onSwitchLab: (labId: st
       onModeChange={() => {}}
       driftIsWarning={params.frictionEnabled}
       driftBadge={
-        <span className="flex items-center gap-1">
-          <MathFormula latex="J \text{ vs } \Delta p" /> Drift:{' '}
-          <span className="font-mono-num">{derived.impulseDriftPercent.toFixed(3)}%</span>
-        </span>
+        params.frictionEnabled ? (
+          <span>Track Friction Active (External Force)</span>
+        ) : (
+          <span className="flex items-center gap-1">
+            <MathFormula latex="J \text{ vs } \Delta p" /> Drift:{' '}
+            <span className="font-mono-num">{derived.impulseDriftPercent.toFixed(3)}%</span>
+          </span>
+        )
       }
       cameraPosition={[2.0, 2.8, 6.8]}
       cameraTarget={[2.2, 0.65, 0]}

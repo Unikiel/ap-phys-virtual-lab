@@ -13,6 +13,7 @@ export interface DoubleSlitDerived {
   fringeSpacingMm: number; // Δy ≈ λ L / d (mm)
   centralWidthMm: number; // 2 λ L / a (mm)
   firstOrderAngleDeg: number; // arcsin(λ / d)
+  singleSlitFirstMinAngleDeg: number; // arcsin(λ / a)
   spectralHex: string;
 }
 
@@ -88,11 +89,13 @@ export function computeDoubleSlitDerived(p: DoubleSlitParams): DoubleSlitDerived
   const fringeSpacingMm = ((lambdaM * p.screenDistM) / dM) * 1e3;
   const centralWidthMm = ((2 * lambdaM * p.screenDistM) / aM) * 1e3;
   const firstOrderAngleDeg = (Math.asin(Math.min(1, lambdaM / dM)) * 180) / Math.PI;
+  const singleSlitFirstMinAngleDeg = (Math.asin(Math.min(1, lambdaM / aM)) * 180) / Math.PI;
 
   return {
     fringeSpacingMm,
     centralWidthMm,
     firstOrderAngleDeg,
+    singleSlitFirstMinAngleDeg,
     spectralHex: wavelengthNmToHex(p.wavelengthNm),
   };
 }

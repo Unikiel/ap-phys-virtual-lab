@@ -42,6 +42,8 @@ export interface BernoulliFlowDerived {
 }
 
 export const VENTURI_HALF_LEN = 2.8;
+export const VAPOR_PRESSURE_KPA = 2.3;
+export const VENTURI_G = 9.81;
 
 export const DEFAULT_BERNOULLI_PARAMS: BernoulliFlowParams = {
   mode: 'venturi',
@@ -77,12 +79,14 @@ export function computeBernoulliDerived(params: BernoulliFlowParams): BernoulliF
   const v1 = params.inletSpeed;
   const v2 = flowRateQ / params.throatArea;
   const p1Pa = params.inletPressureKPa * 1000;
-  const p2Pa = p1Pa + 0.5 * params.fluidDensity * (v1 * v1 - v2 * v2);
-  const p2KPa = p2Pa / 1000;
+  const idealP2Pa = p1Pa + 0.5 * params.fluidDensity * (v1 * v1 - v2 * v2);
+  const idealP2KPa = idealP2Pa / 1000;
+  const p2KPa = Math.max(VAPOR_PRESSURE_KPA, idealP2KPa);
+  const p2Pa = p2KPa * 1000;
   const deltaPKPa = params.inletPressureKPa - p2KPa;
 
   const p0Pa = P_ATM_KPA * 1000;
-  const denom = params.fluidDensity * params.gravity;
+  const denom = params.fluidDensity * VENTURI_G;
   const piezoH1 = Math.max(0, (p1Pa - p0Pa) / denom);
   const piezoH2 = Math.max(0, (p2Pa - p0Pa) / denom);
 
@@ -101,7 +105,7 @@ export function computeBernoulliDerived(params: BernoulliFlowParams): BernoulliF
     deltaPKPa,
     piezoH1,
     piezoH2,
-    cavitationRisk: p2KPa < 10,
+    cavitationRisk: idealP2KPa < 10,
     spoutElevation,
     effluxSpeed,
     fallTime,

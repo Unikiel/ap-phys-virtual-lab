@@ -86,6 +86,12 @@ export function Unit3SpringRampLab({ onSwitchLab }: { onSwitchLab: (labId: strin
         const next = { ...prev, [key]: value };
         paramsRef.current = next;
         if (key === 'mode') {
+          if (value === 'potential-well') {
+            next.initialSpeed = 2.2;
+          } else if (value === 'gravity-well') {
+            next.initialSpeed = DEFAULT_SPRING_RAMP_PARAMS.initialSpeed;
+          }
+          paramsRef.current = next;
           const initial = createInitialSpringRampState(next);
           stateRef.current = initial;
           setSimState(initial);
@@ -254,7 +260,7 @@ export function Unit3SpringRampLab({ onSwitchLab }: { onSwitchLab: (labId: strin
           </div>
 
           <div
-            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] ${
+            className={`flex min-h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] ${
               !isDissipative && derived.driftPercent < 0.25
                 ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
                 : 'border-amber-500/35 bg-amber-500/10 text-amber-300'
@@ -297,7 +303,7 @@ export function Unit3SpringRampLab({ onSwitchLab }: { onSwitchLab: (labId: strin
             </Canvas>
 
             {/* Compact LaTeX Telemetry HUD */}
-            <div className="pointer-events-none absolute left-2.5 right-2.5 top-2.5 flex max-w-[calc(100%-1.25rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-2.5 py-1.5 text-[11px] backdrop-blur-md sm:left-3 sm:right-auto sm:top-3 sm:gap-x-4 sm:px-3 sm:text-xs">
+            <div className="pointer-events-none absolute left-2.5 right-2.5 top-2.5 flex max-w-[calc(100%-1.25rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-2.5 py-1.5 text-[11px] backdrop-blur-md sm:left-3 sm:right-auto sm:top-3 sm:max-w-[calc(100%-1.5rem)] sm:gap-x-4 sm:px-3 sm:text-xs [&>*]:min-h-5 [&>*]:whitespace-nowrap">
               <span className="flex items-center gap-1">
                 <MathFormula latex="t =" className="text-[var(--text-muted)]" />
                 <span className="font-mono-num font-semibold text-[var(--text-primary)]">

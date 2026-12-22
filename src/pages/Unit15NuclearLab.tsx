@@ -44,6 +44,7 @@ export function Unit15NuclearLab({ onSwitchLab }: { onSwitchLab: (labId: string)
   paramsRef.current = params;
   const stateRef = useRef(simState);
   stateRef.current = simState;
+  const lastSampleTimeRef = useRef(0);
 
   useEffect(() => {
     markLabInProgress('lab-15-3');
@@ -52,6 +53,7 @@ export function Unit15NuclearLab({ onSwitchLab }: { onSwitchLab: (labId: string)
   const handleReset = useCallback(() => {
     const fresh = createInitialNuclearState(Math.floor(Math.random() * 100000) + 1);
     stateRef.current = fresh;
+    lastSampleTimeRef.current = 0;
     setSimState(fresh);
     setReactionPhase(0);
     setSamples([{ t: 0, nMeasured: LATTICE_N0, nExact: LATTICE_N0 }]);
@@ -74,19 +76,23 @@ export function Unit15NuclearLab({ onSwitchLab }: { onSwitchLab: (labId: string)
         acc += frameDt;
         let curr = stateRef.current;
         let stepped = false;
+        const newSamples: DecaySample[] = [];
         while (acc >= FIXED_DT) {
           curr = stepNuclearDecay(curr, paramsRef.current, FIXED_DT);
           acc -= FIXED_DT;
           stepped = true;
+          if (curr.t - lastSampleTimeRef.current >= 0.15 - 1e-9) {
+            lastSampleTimeRef.current = curr.t;
+            const d = computeNuclearDerived(curr, paramsRef.current);
+            newSamples.push({ t: curr.t, nMeasured: d.remainingCount, nExact: d.exactExpectedN });
+          }
         }
         if (stepped) {
           stateRef.current = curr;
           setSimState(curr);
-          const d = computeNuclearDerived(curr, paramsRef.current);
-          setSamples((prev) => [
-            ...prev.slice(-320),
-            { t: curr.t, nMeasured: d.remainingCount, nExact: d.exactExpectedN },
-          ]);
+          if (newSamples.length > 0) {
+            setSamples((prev) => [...prev, ...newSamples]);
+          }
         }
       }
       rafId = requestAnimationFrame(tick);
@@ -103,14 +109,20 @@ export function Unit15NuclearLab({ onSwitchLab }: { onSwitchLab: (labId: string)
       return;
     }
     let curr = stateRef.current;
-    for (let i = 0; i < 6; i++) curr = stepNuclearDecay(curr, paramsRef.current, FIXED_DT);
+    const newSamples: DecaySample[] = [];
+    for (let i = 0; i < 9; i++) {
+      curr = stepNuclearDecay(curr, paramsRef.current, FIXED_DT);
+      if (curr.t - lastSampleTimeRef.current >= 0.15 - 1e-9) {
+        lastSampleTimeRef.current = curr.t;
+        const d = computeNuclearDerived(curr, paramsRef.current);
+        newSamples.push({ t: curr.t, nMeasured: d.remainingCount, nExact: d.exactExpectedN });
+      }
+    }
     stateRef.current = curr;
     setSimState(curr);
-    const d = computeNuclearDerived(curr, paramsRef.current);
-    setSamples((prev) => [
-      ...prev.slice(-320),
-      { t: curr.t, nMeasured: d.remainingCount, nExact: d.exactExpectedN },
-    ]);
+    if (newSamples.length > 0) {
+      setSamples((prev) => [...prev, ...newSamples]);
+    }
   };
 
   const derived = useMemo(() => computeNuclearDerived(simState, params), [simState, params]);
@@ -207,6 +219,7 @@ export function Unit15NuclearLab({ onSwitchLab }: { onSwitchLab: (labId: string)
             <EnergyBarChart
               title="Parent vs. Daughter Isotope Count"
               unitLabel="Nuclei"
+              maxScale={LATTICE_N0}
               bars={[
                 { label: 'Parent', latex: 'N_{\\text{parent}}', value: derived.remainingCount, color: '#F59E0B' },
                 { label: 'Daughter', latex: 'N_{\\text{daughter}}', value: derived.decayedCount, color: '#64748B' },
@@ -265,6 +278,7 @@ export function Unit15NuclearLab({ onSwitchLab }: { onSwitchLab: (labId: string)
           title="Stochastic Decay N(t) vs. Exact Exponential Curve"
           xLabel="Time t (s)"
           yLabel="Remaining Nuclei N"
+          xRange={[0, Math.max(params.halfLifeS * 3, simState.t)]}
           traces={[
             {
               label: 'N_meas',

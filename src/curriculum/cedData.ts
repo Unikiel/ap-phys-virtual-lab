@@ -381,7 +381,7 @@ export const LAB_DEFINITIONS: LabDefinition[] = [
     realWorldToggles: ['Quadratic air drag'],
     controls: [
       { id: 'launchSpeed', label: 'Launch Speed (v₀)', unit: 'm/s', range: '2 – 16 m/s', cedCodes: ['1.5.A', '1.5.B'] },
-      { id: 'launchAngle', label: 'Launch Angle (θ)', unit: 'deg', range: '0° – 85°', cedCodes: ['1.5.A', '1.5.B'] },
+      { id: 'launchAngle', label: 'Launch Angle (θ)', unit: 'deg', range: '0° – 90°', cedCodes: ['1.5.A', '1.5.B'] },
       { id: 'frameVel', label: 'Observer Frame Velocity', unit: 'm/s', range: '-5 – 5 m/s', cedCodes: ['1.4.A', '1.4.B'] },
     ],
     prompts: LAB_1_2_PROMPTS,

@@ -36,5 +36,20 @@ describe('Unit 14 Lab 14.3 — Single-Slit Diffraction & Double-Slit Interferenc
     expect(d.centralWidthMm).toBeCloseTo(200, 5);
     const yZero = (p.screenDistM * 1e3) * Math.tan(Math.asin(500e-9 / 10e-6));
     expect(evaluateFraunhoferIntensity(yZero, p)).toBeLessThan(1e-6);
+    expect(d.singleSlitFirstMinAngleDeg).toBeCloseTo((Math.asin(500e-9 / 10e-6) * 180) / Math.PI, 6);
+  });
+
+  it('modulates double-slit interference cleanly by the single-slit diffraction envelope', () => {
+    const base = {
+      ...DEFAULT_DOUBLE_SLIT_PARAMS,
+      wavelengthNm: 532,
+      slitSepUm: 40,
+      slitWidthUm: 10,
+      screenDistM: 2.0,
+    };
+    const iDoubleNoEnv = evaluateFraunhoferIntensity(22, { ...base, apertureType: 'double-slit', envelopeEnabled: false });
+    const iSingle = evaluateFraunhoferIntensity(22, { ...base, apertureType: 'single-slit' });
+    const iCombined = evaluateFraunhoferIntensity(22, { ...base, apertureType: 'double-slit', envelopeEnabled: true });
+    expect(iCombined).toBeCloseTo(iDoubleNoEnv * iSingle, 10);
   });
 });

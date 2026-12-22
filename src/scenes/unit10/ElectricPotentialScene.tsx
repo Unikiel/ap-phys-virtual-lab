@@ -18,10 +18,10 @@ interface ElectricPotentialSceneProps {
 }
 
 const SURFACE_BASE_Y = 1.2;
-const V_HEIGHT_SCALE = 0.08;
+const V_HEIGHT_SCALE_PER_KV = 0.02;
 
-function clampHeight(v: number): number {
-  return Math.max(-1.05, Math.min(1.35, v * V_HEIGHT_SCALE));
+function clampHeightFromKV(vKV: number): number {
+  return Math.max(-1.05, Math.min(1.35, vKV * V_HEIGHT_SCALE_PER_KV));
 }
 
 export function ElectricPotentialScene({
@@ -43,7 +43,7 @@ export function ElectricPotentialScene({
       const x = pos.getX(i);
       const z = pos.getZ(i);
       const { v } = evaluatePotentialAndField(x, z, params);
-      const h = clampHeight(v);
+      const h = clampHeightFromKV(v * 1e-3);
       pos.setY(i, SURFACE_BASE_Y + h);
 
       // Smooth thermal/potential color ramp: deep blue (-V) -> teal (0) -> amber/coral (+V)
@@ -69,13 +69,18 @@ export function ElectricPotentialScene({
     () =>
       state.trail.map(([tx, tz]) => {
         const { v } = evaluatePotentialAndField(tx, tz, params);
-        return [tx, SURFACE_BASE_Y + clampHeight(v) + 0.08, tz] as [number, number, number];
+        return [tx, SURFACE_BASE_Y + clampHeightFromKV(v * 1e-3) + 0.08, tz] as [
+          number,
+          number,
+          number,
+        ];
       }),
     [state.trail, params],
   );
 
   const halfD = params.separation * 0.5;
-  const particleY = SURFACE_BASE_Y + clampHeight(derived.potentialV) + 0.13;
+  const particleY = SURFACE_BASE_Y + clampHeightFromKV(derived.potentialKV) + 0.13;
+  const forceMagN = Math.hypot(derived.fxN, derived.fzN);
   const isPosTest = params.testChargeMicroC >= 0;
 
   return (
@@ -147,20 +152,20 @@ export function ElectricPotentialScene({
       {/* CoM-Anchored Electrostatic Force & Velocity Vectors */}
       <VectorArrow3D
         origin={[state.x, particleY, state.z]}
-        vector={[params.testChargeMicroC * derived.ex, 0, params.testChargeMicroC * derived.ez]}
-        scale={0.18}
+        vector={[derived.fxN, 0, derived.fzN]}
+        scale={24}
         minLength={0.38}
         maxLength={1.65}
         color="#FACC15"
         labelLatex={`\\vec{F}_E = q_0\\vec{E}`}
         labelOffset={[0, 0.22, 0]}
-        visible={showVectors && derived.eMag > 0.15}
+        visible={showVectors && forceMagN > 1e-4}
         showLabel={showVectorLabels}
       />
       <VectorArrow3D
         origin={[state.x, particleY, state.z]}
         vector={[state.vx, 0, state.vz]}
-        scale={0.25}
+        scale={0.22}
         minLength={0.35}
         maxLength={1.6}
         color="#22D3EE"

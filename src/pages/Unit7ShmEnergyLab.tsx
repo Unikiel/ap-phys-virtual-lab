@@ -202,19 +202,20 @@ export function Unit7ShmEnergyLab({ onSwitchLab }: { onSwitchLab: (labId: string
       controlsTab={
         <>
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="font-display text-xs font-bold text-[var(--text-primary)]">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="font-display min-w-0 truncate text-xs font-bold leading-5 text-[var(--text-primary)]">
                 Live SHM Energy Split (<MathFormula latex="K" /> vs. <MathFormula latex="U_s" />)
               </span>
-              <span className="font-mono-num text-[10px] text-purple-300">
+              <span className="font-mono-num shrink-0 whitespace-nowrap text-[10px] leading-5 text-purple-300">
                 <MathFormula latex={`K = U_s`} /> at ±{derived.equalEnergyX.toFixed(2)} m
               </span>
             </div>
             <EnergyBarChart
+              maxScale={Math.max(0.5, simState.eInitial * 1.05)}
               bars={[
                 { label: 'K', latex: 'K', value: derived.kEnergy, color: '#38BDF8' },
                 { label: 'Us', latex: 'U_s', value: derived.uSpring, color: '#34D399' },
-                ...(params.dampingEnabled
+                ...(params.dampingEnabled || derived.eThermal > 0.01
                   ? [{ label: 'Eth', latex: 'E_{\\text{th}}', value: derived.eThermal, color: '#FB7185' }]
                   : []),
                 { label: 'Etot', latex: 'E_{\\text{tot}}', value: derived.eTotal, color: '#E2E8F0' },
@@ -366,14 +367,33 @@ export function Unit7ShmEnergyLab({ onSwitchLab }: { onSwitchLab: (labId: string
             <div className="mb-1 text-[11px] font-semibold text-emerald-400">
               Topic 7.4 · Total Mechanical Energy in SHM
             </div>
-            <MathFormula
-              displayMode
-              latex={`E = \\frac{1}{2}kA^2 = \\frac{1}{2}mv^2 + \\frac{1}{2}kx^2 = ${derived.kEnergy.toFixed(2)} + ${derived.uSpring.toFixed(2)} = ${(derived.kEnergy + derived.uSpring).toFixed(2)}\\text{ J}`}
-            />
-            <MathFormula
-              displayMode
-              latex={`K = U_s \\implies x = \\pm\\frac{A}{\\sqrt{2}} = \\pm ${derived.equalEnergyX.toFixed(2)}\\text{ m}`}
-            />
+            {params.dampingEnabled ? (
+              <>
+                <MathFormula
+                  displayMode
+                  latex={`E_{\\text{mech}}(t) = K + U_s = ${derived.kEnergy.toFixed(2)} + ${derived.uSpring.toFixed(2)} = ${(derived.kEnergy + derived.uSpring).toFixed(2)}\\text{ J}`}
+                />
+                <MathFormula
+                  displayMode
+                  latex={`E_{\\text{tot}} = K + U_s + E_{\\text{th}} = \\frac{1}{2}kA^2 = ${derived.eTotal.toFixed(2)}\\text{ J}`}
+                />
+                <MathFormula
+                  displayMode
+                  latex={`K = U_s \\implies x = \\pm\\frac{A_{\\text{env}}(t)}{\\sqrt{2}} = \\pm ${derived.equalEnergyX.toFixed(2)}\\text{ m}`}
+                />
+              </>
+            ) : (
+              <>
+                <MathFormula
+                  displayMode
+                  latex={`E = \\frac{1}{2}kA^2 = \\frac{1}{2}mv^2 + \\frac{1}{2}kx^2 = ${derived.kEnergy.toFixed(2)} + ${derived.uSpring.toFixed(2)} = ${(derived.kEnergy + derived.uSpring).toFixed(2)}\\text{ J}`}
+                />
+                <MathFormula
+                  displayMode
+                  latex={`K = U_s \\implies x = \\pm\\frac{A}{\\sqrt{2}} = \\pm ${derived.equalEnergyX.toFixed(2)}\\text{ m}`}
+                />
+              </>
+            )}
           </div>
         </div>
       }

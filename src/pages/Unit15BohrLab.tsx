@@ -258,6 +258,7 @@ export function Unit15BohrLab({ onSwitchLab }: { onSwitchLab: (labId: string) =>
           title="Normalized Planck Blackbody Spectrum B(λ, T)"
           xLabel="Wavelength λ (nm)"
           yLabel="Relative Radiance"
+          xRange={[150, 2000]}
           traces={[
             {
               label: 'B',

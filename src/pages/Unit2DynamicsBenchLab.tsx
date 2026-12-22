@@ -411,14 +411,29 @@ export function Unit2DynamicsBenchLab({
                 <div className="mb-1 text-[11px] font-semibold text-amber-400">
                   Topic 2.5 · Classic Atwood Acceleration &amp; Tension
                 </div>
-                <MathFormula
-                  displayMode
-                  latex={`a_{\\text{sys}} = \\frac{(m_2 - m_1)g}{m_1 + m_2} = \\frac{(${params.m2.toFixed(1)} - ${params.m1.toFixed(1)})(${params.gravity.toFixed(2)})}{${(params.m1 + params.m2).toFixed(1)}} = ${derived.analyticalAccel.toFixed(2)}\\text{ m/s}^2`}
-                />
-                <MathFormula
-                  displayMode
-                  latex={`T = \\frac{2m_1 m_2}{m_1 + m_2}g = ${derived.tension.toFixed(2)}\\text{ N}`}
-                />
+                {params.dampingEnabled ? (
+                  <>
+                    <MathFormula
+                      displayMode
+                      latex={`a_{\\text{sys}} = \\frac{(m_2 - m_1)g - b v}{m_1 + m_2} = ${derived.accel.toFixed(2)}\\text{ m/s}^2`}
+                    />
+                    <MathFormula
+                      displayMode
+                      latex={`T = m_2(g - a) = (${params.m2.toFixed(1)})(${params.gravity.toFixed(2)} - ${derived.accel.toFixed(2)}) = ${derived.tension.toFixed(2)}\\text{ N}`}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <MathFormula
+                      displayMode
+                      latex={`a_{\\text{sys}} = \\frac{(m_2 - m_1)g}{m_1 + m_2} = \\frac{(${params.m2.toFixed(1)} - ${params.m1.toFixed(1)})(${params.gravity.toFixed(2)})}{${(params.m1 + params.m2).toFixed(1)}} = ${derived.analyticalAccel.toFixed(2)}\\text{ m/s}^2`}
+                    />
+                    <MathFormula
+                      displayMode
+                      latex={`T = \\frac{2m_1 m_2}{m_1 + m_2}g = ${derived.tension.toFixed(2)}\\text{ N}`}
+                    />
+                  </>
+                )}
               </div>
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
                 <div className="mb-1 text-[11px] font-semibold text-emerald-400">

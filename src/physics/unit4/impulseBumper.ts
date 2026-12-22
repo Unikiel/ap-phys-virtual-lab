@@ -102,24 +102,42 @@ export function stepImpulseBumper(
 ): ImpulseBumperState {
   if (state.x < -1.5 && state.v < 0) return state;
 
+  const fWallStart = evaluateWallForce(state.x, state.v, params);
+  const fixedFricSign =
+    params.frictionEnabled && Math.abs(fWallStart) <= 1e-6
+      ? Math.abs(state.v) > 1e-4
+        ? Math.sign(state.v)
+        : 0
+      : undefined;
+
   const [xNext, vNext, jNext] = rk4Step(
     [state.x, state.v, state.impulseIntegral],
     dt,
     ([x, v]) => {
       const fWall = evaluateWallForce(x, v, params);
-      const vSign = Math.abs(v) > 1e-4 ? Math.sign(v) : 0;
+      const vSign = fixedFricSign !== undefined ? fixedFricSign : Math.abs(v) > 1e-4 ? Math.sign(v) : 0;
       const fFric = params.frictionEnabled && vSign !== 0 ? -vSign * params.muK * params.mass * 9.81 : 0;
       return [v, (fWall + fFric) / params.mass, fWall];
     },
   );
 
-  const fNow = Math.abs(evaluateWallForce(xNext, vNext, params));
-  const inContact = xNext > BUMPER_FACE_X;
+  let vFinal = vNext;
+  const fWallNext = evaluateWallForce(xNext, vNext, params);
+  if (params.frictionEnabled && Math.abs(fWallNext) <= 1e-6) {
+    const crossedZero =
+      Math.abs(state.v) > 1e-4 && Math.sign(vNext) !== Math.sign(state.v);
+    if (crossedZero || Math.abs(vNext) <= 1e-4) {
+      vFinal = 0;
+    }
+  }
+
+  const fNow = Math.abs(evaluateWallForce(xNext, vFinal, params));
+  const inContact = fNow > 1e-6;
 
   return {
     t: state.t + dt,
     x: clamp(xNext, -1.6, BUMPER_FACE_X + 0.9),
-    v: vNext,
+    v: vFinal,
     impulseIntegral: jNext,
     peakForce: Math.max(state.peakForce, fNow),
     contactTime: state.contactTime + (inContact ? dt : 0),

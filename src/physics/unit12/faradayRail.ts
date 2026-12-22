@@ -94,36 +94,60 @@ export function stepFaradayRail(
   const dvdt = (v: number) => -invTau * v;
   const dhdt = (v: number) => kDamp * v * v;
 
-  const k1x = s.v;
-  const k1v = dvdt(s.v);
-  const k1h = dhdt(s.v);
+  const rk4FreeCoast = (h: number) => {
+    const k1x = s.v;
+    const k1v = dvdt(s.v);
+    const k1h = dhdt(s.v);
 
-  const v2 = s.v + 0.5 * dt * k1v;
-  const k2x = v2;
-  const k2v = dvdt(v2);
-  const k2h = dhdt(v2);
+    const v2 = s.v + 0.5 * h * k1v;
+    const k2x = v2;
+    const k2v = dvdt(v2);
+    const k2h = dhdt(v2);
 
-  const v3 = s.v + 0.5 * dt * k2v;
-  const k3x = v3;
-  const k3v = dvdt(v3);
-  const k3h = dhdt(v3);
+    const v3 = s.v + 0.5 * h * k2v;
+    const k3x = v3;
+    const k3v = dvdt(v3);
+    const k3h = dhdt(v3);
 
-  const v4 = s.v + dt * k3v;
-  const k4x = v4;
-  const k4v = dvdt(v4);
-  const k4h = dhdt(v4);
+    const v4 = s.v + h * k3v;
+    const k4x = v4;
+    const k4v = dvdt(v4);
+    const k4h = dhdt(v4);
 
-  const nx = s.x + (dt / 6) * (k1x + 2 * k2x + 2 * k3x + k4x);
-  const nv = Math.max(0, s.v + (dt / 6) * (k1v + 2 * k2v + 2 * k3v + k4v));
-  const nh = s.heatJ + (dt / 6) * (k1h + 2 * k2h + 2 * k3h + k4h);
+    return {
+      nx: s.x + (h / 6) * (k1x + 2 * k2x + 2 * k3x + k4x),
+      nv: Math.max(0, s.v + (h / 6) * (k1v + 2 * k2v + 2 * k3v + k4v)),
+      nh: s.heatJ + (h / 6) * (k1h + 2 * k2h + 2 * k3h + k4h),
+    };
+  };
+
+  const full = rk4FreeCoast(dt);
+
+  if (full.nx >= RAIL_X_MAX) {
+    const remX = Math.max(0, RAIL_X_MAX - s.x);
+    const ratio = s.v > 1e-9 ? (invTau * remX) / s.v : 1;
+    const actualDt =
+      invTau > 1e-9 && ratio < 1 - 1e-12
+        ? Math.min(dt, Math.max(0, -Math.log(1 - ratio) / invTau))
+        : Math.min(dt, Math.max(0, dt * (remX / Math.max(full.nx - s.x, 1e-12))));
+    const hit = rk4FreeCoast(actualDt);
+    return {
+      ...s,
+      t: s.t + actualDt,
+      x: RAIL_X_MAX,
+      v: hit.nv,
+      heatJ: hit.nh,
+      reachedEnd: true,
+    };
+  }
 
   return {
     ...s,
     t: s.t + dt,
-    x: Math.min(nx, RAIL_X_MAX),
-    v: nx >= RAIL_X_MAX ? 0 : nv,
-    heatJ: nh,
-    reachedEnd: nx >= RAIL_X_MAX,
+    x: full.nx,
+    v: full.nv,
+    heatJ: full.nh,
+    reachedEnd: false,
   };
 }
 

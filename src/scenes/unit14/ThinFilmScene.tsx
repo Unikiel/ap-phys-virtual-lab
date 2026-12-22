@@ -127,12 +127,20 @@ export function ThinFilmScene({
             </div>
           </Html>
           <Html position={[hitTop[0] - 0.25, hitTop[1] + 0.2, 0]} center style={{ pointerEvents: 'none' }}>
-            <div className="whitespace-nowrap rounded bg-slate-950/85 px-1.5 py-0.5 text-[10px] text-rose-300">
+            <div
+              className={`whitespace-nowrap rounded bg-slate-950/85 px-1.5 py-0.5 text-[10px] ${
+                derived.flipTop ? 'text-rose-300' : 'text-emerald-300'
+              }`}
+            >
               {derived.flipTop ? 'π phase flip' : '0 flip'}
             </div>
           </Html>
           <Html position={[hitBot[0] + 0.35, hitBot[1] - 0.18, 0]} center style={{ pointerEvents: 'none' }}>
-            <div className="whitespace-nowrap rounded bg-slate-950/85 px-1.5 py-0.5 text-[10px] text-emerald-300">
+            <div
+              className={`whitespace-nowrap rounded bg-slate-950/85 px-1.5 py-0.5 text-[10px] ${
+                derived.flipBottom ? 'text-rose-300' : 'text-emerald-300'
+              }`}
+            >
               {derived.flipBottom ? 'π phase flip' : '0 flip'}
             </div>
           </Html>

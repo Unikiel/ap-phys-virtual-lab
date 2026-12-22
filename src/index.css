@@ -106,6 +106,17 @@ input[type="range"].lab-slider::-moz-range-thumb {
   font-size: 1.02em;
 }
 
+.katex-display {
+  margin: 0.5rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.katex-display::-webkit-scrollbar {
+  display: none;
+}
+
 @media (pointer: coarse) {
   input[type="range"].lab-slider {
     height: 7px;

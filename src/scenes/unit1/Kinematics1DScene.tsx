@@ -30,7 +30,8 @@ export function Kinematics1DScene({
   const oakTex = useMemo(() => getOakWoodTextures(3, 1), []);
 
   if (params.mode === 'free-fall') {
-    const ballY = Math.max(0.24, state.pos + 0.24);
+    const ballR = 0.22 + Math.cbrt(params.mass) * 0.04;
+    const ballY = 0.16 + ballR + Math.max(0, state.pos);
     const towerH = Math.max(10.5, params.x0 + 1.5);
     const markers = [0, 2, 4, 6, 8, 10];
 
@@ -71,7 +72,7 @@ export function Kinematics1DScene({
 
         {/* Falling Steel Sphere */}
         <mesh position={[0, ballY, 0]} castShadow receiveShadow>
-          <sphereGeometry args={[0.22 + Math.cbrt(params.mass) * 0.04, 32, 32]} />
+          <sphereGeometry args={[ballR, 32, 32]} />
           <meshStandardMaterial
             map={metalTex.map}
             metalness={0.78}

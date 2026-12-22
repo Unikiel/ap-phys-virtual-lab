@@ -84,7 +84,7 @@ export function computeShmEnergyDerived(
     eThermal: state.eThermal,
     eTotal,
     energyDriftPercent,
-    equalEnergyX: params.amplitude / Math.SQRT2,
+    equalEnergyX: (params.dampingEnabled ? phaseRadius : params.amplitude) / Math.SQRT2,
   };
 }
 

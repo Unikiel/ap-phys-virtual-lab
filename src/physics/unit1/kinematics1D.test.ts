@@ -53,4 +53,34 @@ describe('Unit 1 Lab 1.1 — 1D Kinematics Track & Drop Tower Physics', () => {
 
     expect(Math.abs(state.vel)).toBeCloseTo(vTerminal, 1);
   });
+
+  it('stops cleanly at v = 0 under rolling friction without RK4 zero-crossing chatter', () => {
+    const params: Kinematics1DParams = {
+      ...DEFAULT_KINEMATICS_1D_PARAMS,
+      mode: 'cart-track',
+      x0: 0,
+      v0: 1.0,
+      ax: 0,
+      gravity: 9.81,
+      frictionEnabled: true,
+      muR: 0.15,
+    };
+
+    let state = createInitialKinematics1DState(params);
+    for (let i = 0; i < 480; i++) {
+      state = stepKinematics1D(state, params, 1 / 240);
+    }
+
+    const derived = computeKinematics1DDerived(state, params);
+    expect(state.vel).toBe(0);
+    expect(derived.accel).toBe(0);
+
+    // Further steps must keep the cart completely stationary
+    const stoppedPos = state.pos;
+    for (let i = 0; i < 120; i++) {
+      state = stepKinematics1D(state, params, 1 / 240);
+      expect(state.vel).toBe(0);
+      expect(state.pos).toBe(stoppedPos);
+    }
+  });
 });

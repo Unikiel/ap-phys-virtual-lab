@@ -231,7 +231,7 @@ export function Unit9EntropyLab({ onSwitchLab }: { onSwitchLab: (labId: string) 
                 label: 'S',
                 latex: 'S(t)/k_B',
                 color: '#34D399',
-                unit: 'k_B',
+                unit: '',
                 values: samples.map((s) => ({ x: s.t, y: s.entropy })),
               },
             ]}

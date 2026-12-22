@@ -1,11 +1,12 @@
-import { rk4Step } from '../integrators';
+import { clamp, rk4Step } from '../integrators';
 
 export type Projectile2DMode = 'projectile' | 'relative-frame';
 
 export interface Projectile2DParams {
   mode: Projectile2DMode;
   launchSpeed: number; // m/s (2 .. 18)
-  launchAngleDeg: number; // deg (0 .. 85)
+  launchAngleDeg: number; // deg (0 .. 90)
+  cartLaunchAngleDeg: number; // deg (15 .. 165, relative to moving cart; 90 = vertical)
   launchHeight: number; // m (0 .. 5)
   gravity: number; // m/s^2 (1.62 .. 20)
   mass: number; // kg
@@ -42,6 +43,7 @@ export const DEFAULT_PROJECTILE_2D_PARAMS: Projectile2DParams = {
   mode: 'projectile',
   launchSpeed: 10.0,
   launchAngleDeg: 45,
+  cartLaunchAngleDeg: 90,
   launchHeight: 0,
   gravity: 9.81,
   mass: 1.0,
@@ -53,27 +55,32 @@ export const DEFAULT_PROJECTILE_2D_PARAMS: Projectile2DParams = {
 
 export function createInitialProjectile2DState(params: Projectile2DParams): Projectile2DState {
   if (params.mode === 'relative-frame') {
+    const cartRad = ((params.cartLaunchAngleDeg ?? 90) * Math.PI) / 180;
+    const relVx = Math.abs(cartRad - Math.PI / 2) < 1e-9 ? 0 : params.launchSpeed * Math.cos(cartRad);
+    const vy = params.launchSpeed * Math.sin(cartRad);
     return {
       t: 0,
       x: 0,
       y: 0.55,
-      vx: params.cartVelocity,
-      vy: params.launchSpeed * 0.85,
+      vx: params.cartVelocity + relVx,
+      vy,
       cartX: 0,
       maxY: 0.55,
-      landed: false,
+      landed: vy <= 0,
     };
   }
   const rad = (params.launchAngleDeg * Math.PI) / 180;
+  const vx = Math.abs(rad - Math.PI / 2) < 1e-9 ? 0 : params.launchSpeed * Math.cos(rad);
+  const vy = params.launchSpeed * Math.sin(rad);
   return {
     t: 0,
     x: 0,
     y: params.launchHeight,
-    vx: params.launchSpeed * Math.cos(rad),
-    vy: params.launchSpeed * Math.sin(rad),
+    vx,
+    vy,
     cartX: 0,
     maxY: params.launchHeight,
-    landed: false,
+    landed: params.launchHeight <= 0 && vy <= 0,
   };
 }
 
@@ -96,8 +103,14 @@ export function computeProjectile2DDerived(
   const relVx = state.vx - params.cartVelocity;
 
   const rad = (params.launchAngleDeg * Math.PI) / 180;
-  const v0x = params.mode === 'relative-frame' ? params.cartVelocity : params.launchSpeed * Math.cos(rad);
-  const v0y = params.mode === 'relative-frame' ? params.launchSpeed * 0.85 : params.launchSpeed * Math.sin(rad);
+  const cartRad = ((params.cartLaunchAngleDeg ?? 90) * Math.PI) / 180;
+  const relV0x = Math.abs(cartRad - Math.PI / 2) < 1e-9 ? 0 : params.launchSpeed * Math.cos(cartRad);
+  const projV0x = Math.abs(rad - Math.PI / 2) < 1e-9 ? 0 : params.launchSpeed * Math.cos(rad);
+  const v0x = params.mode === 'relative-frame' ? params.cartVelocity + relV0x : projV0x;
+  const v0y =
+    params.mode === 'relative-frame'
+      ? params.launchSpeed * Math.sin(cartRad)
+      : params.launchSpeed * Math.sin(rad);
   const y0 = params.mode === 'relative-frame' ? 0.55 : params.launchHeight;
   const floorY = params.mode === 'relative-frame' ? 0.55 : 0;
 
@@ -131,6 +144,15 @@ export function stepProjectile2D(
 ): Projectile2DState {
   if (state.landed) return state;
 
+  const floorY = params.mode === 'relative-frame' ? 0.55 : 0;
+  if (state.y <= floorY && state.vy <= 0) {
+    return {
+      ...state,
+      y: floorY,
+      landed: true,
+    };
+  }
+
   const [xNext, yNext, vxNext, vyNext] = rk4Step(
     [state.x, state.y, state.vx, state.vy],
     dt,
@@ -140,19 +162,18 @@ export function stepProjectile2D(
     },
   );
 
-  const floorY = params.mode === 'relative-frame' ? 0.55 : 0;
   const cartXNext = state.cartX + params.cartVelocity * dt;
 
-  if (yNext <= floorY && state.t > 0.02 && vyNext < 0) {
+  if (yNext <= floorY && (state.y > floorY || vyNext <= 0)) {
     // Linearly interpolate exact floor crossing within this substep for high precision
-    const frac = (state.y - floorY) / Math.max(state.y - yNext, 1e-6);
-    const dtHit = dt * Math.max(0, Math.min(1, frac));
+    const frac = clamp((state.y - floorY) / Math.max(state.y - yNext, 1e-9), 0, 1);
+    const dtHit = dt * frac;
     return {
       t: state.t + dtHit,
       x: state.x + (xNext - state.x) * frac,
       y: floorY,
-      vx: vxNext,
-      vy: vyNext,
+      vx: state.vx + (vxNext - state.vx) * frac,
+      vy: state.vy + (vyNext - state.vy) * frac,
       cartX: state.cartX + params.cartVelocity * dtHit,
       maxY: Math.max(state.maxY, yNext),
       landed: true,

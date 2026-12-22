@@ -134,7 +134,7 @@ export function SpringRampScene({
   if (params.mode === 'spring-ramp') {
     const bx = derived.xWorld - Math.sin(derived.slopeRad) * (blockSide * 0.5 + 0.05);
     const by = derived.yWorld + Math.cos(derived.slopeRad) * (blockSide * 0.5 + 0.05);
-    const springTipX = Math.min(SPRING_EQ_S, Math.max(0.22, state.q - blockSide * 0.5));
+    const springTipX = Math.max(0.22, Math.min(SPRING_EQ_S, state.q) - blockSide * 0.5);
     const cosA = Math.cos(derived.slopeRad);
     const sinA = Math.sin(derived.slopeRad);
 

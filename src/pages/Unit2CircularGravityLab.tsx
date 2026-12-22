@@ -21,6 +21,7 @@ interface OrbitSample {
   r: number;
   v: number;
   fg: number;
+  fc: number;
   tension: number;
   bankFn: number;
   bankFric: number;
@@ -128,6 +129,7 @@ export function Unit2CircularGravityLab({
             r: d.radius,
             v: d.speed,
             fg: d.gravForce,
+            fc: d.centripetalForce,
             tension: d.tension,
             bankFn: d.bankNormalForce,
             bankFric: d.bankFrictionForce,
@@ -169,7 +171,7 @@ export function Unit2CircularGravityLab({
       onModeChange={(m) => updateParam('mode', m as CircularGravityMode)}
       driftIsWarning={
         params.dragEnabled ||
-        (isVertical && simState.isSlack) ||
+        (isVertical && (simState.isSlack || simState.hadSlackJerk)) ||
         (isBanked && derived.bankSlipStatus !== 'holding')
       }
       driftBadge={
@@ -182,6 +184,11 @@ export function Unit2CircularGravityLab({
           simState.isSlack ? (
             <span>
               String Slack — Free Fall (<MathFormula latex="T = 0" />)
+            </span>
+          ) : simState.hadSlackJerk ? (
+            <span className="font-mono-num">
+              String-Snap Loss: {simState.eJerkLoss.toFixed(1)} J (RK4 Drift:{' '}
+              {derived.energyDriftPercent.toFixed(3)}%)
             </span>
           ) : (
             <span className="font-mono-num">
@@ -710,7 +717,7 @@ export function Unit2CircularGravityLab({
                   unit: 'N',
                   values: samples.map((s) => ({
                     x: s.t,
-                    y: isConical ? derived.centripetalForce : s.fg,
+                    y: isConical ? s.fc : s.fg,
                   })),
                 },
               ]}
@@ -722,12 +729,28 @@ export function Unit2CircularGravityLab({
         <div className="space-y-3">
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
             <div className="mb-1 text-[11px] font-semibold text-sky-400">
-              Topic 2.9 · Centripetal Acceleration
+              {isVertical && simState.isSlack
+                ? 'Topic 1.5 & 2.9 · Slack-String Free Fall (Ballistic)'
+                : !isConical && !isVertical && !isBanked
+                  ? 'Topic 2.6 · Gravitational Field Acceleration'
+                  : 'Topic 2.9 · Centripetal Acceleration'}
             </div>
-            <MathFormula
-              displayMode
-              latex={`a_c = \\frac{v^2}{r} = \\frac{(${derived.speed.toFixed(2)})^2}{${Math.max(derived.radius, 0.01).toFixed(2)}} = ${derived.centripetalAccel.toFixed(2)}\\text{ m/s}^2`}
-            />
+            {isVertical && simState.isSlack ? (
+              <MathFormula
+                displayMode
+                latex={`a_y = -g = -${params.gravity.toFixed(2)}\\text{ m/s}^2,\\quad T = 0\\text{ N}`}
+              />
+            ) : !isConical && !isVertical && !isBanked ? (
+              <MathFormula
+                displayMode
+                latex={`a_g = \\frac{GM}{r^2} = \\frac{${params.centralGM.toFixed(0)}}{(${Math.max(derived.radius, 0.01).toFixed(2)})^2} = ${(derived.gravForce / params.mass).toFixed(2)}\\text{ m/s}^2`}
+              />
+            ) : (
+              <MathFormula
+                displayMode
+                latex={`a_c = \\frac{v^2}{r} = \\frac{(${derived.speed.toFixed(2)})^2}{${Math.max(derived.radius, 0.01).toFixed(2)}} = ${derived.centripetalAccel.toFixed(2)}\\text{ m/s}^2`}
+              />
+            )}
           </div>
           {isConical ? (
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">

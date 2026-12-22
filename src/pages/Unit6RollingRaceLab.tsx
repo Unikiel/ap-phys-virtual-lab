@@ -4,6 +4,7 @@ import {
   computeRollingRaceDerived,
   createInitialRollingRaceState,
   DEFAULT_ROLLING_RACE_PARAMS,
+  RAMP_LENGTH,
   stepRollingRace,
   type RollingBodyId,
   type RollingRaceParams,
@@ -121,6 +122,8 @@ export function Unit6RollingRaceLab({ onSwitchLab }: { onSwitchLab: (labId: stri
 
   const derived = useMemo(() => computeRollingRaceDerived(simState, params), [simState, params]);
   const insp = derived.inspected;
+  const inspBodyState = simState[params.inspectedBody];
+  const inspOnRamp = inspBodyState.s < RAMP_LENGTH;
 
   return (
     <LabStudioShell
@@ -193,11 +196,11 @@ export function Unit6RollingRaceLab({ onSwitchLab }: { onSwitchLab: (labId: stri
         <>
           {/* Inspected Body Selector + Live Energy Bar Chart */}
           <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
-            <div className="flex items-center justify-between">
-              <span className="font-display text-xs font-bold text-[var(--text-primary)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display min-w-0 truncate text-xs font-bold leading-5 text-[var(--text-primary)]">
                 Inspected Body (Vectors &amp; Energy)
               </span>
-              <span className="font-mono-num text-[10px] text-emerald-400">
+              <span className="font-mono-num shrink-0 whitespace-nowrap text-[10px] leading-5 text-emerald-400">
                 {(insp.rotationalFraction * 100).toFixed(1)}% rot
               </span>
             </div>
@@ -218,11 +221,12 @@ export function Unit6RollingRaceLab({ onSwitchLab }: { onSwitchLab: (labId: stri
               ))}
             </div>
             <EnergyBarChart
+              maxScale={Math.max(10, insp.eInitial * 1.05)}
               bars={[
                 { label: 'K_trans', latex: 'K_{\\text{trans}}', value: insp.kTrans, color: '#38BDF8' },
                 { label: 'K_rot', latex: 'K_{\\text{rot}}', value: insp.kRot, color: '#FACC15' },
                 { label: 'Ug', latex: 'U_g', value: insp.uGrav, color: '#C084FC' },
-                ...(params.rollingResistanceEnabled
+                ...(params.rollingResistanceEnabled || insp.eThermal > 0.01
                   ? [{ label: 'Eth', latex: 'E_{\\text{th}}', value: insp.eThermal, color: '#FB7185' }]
                   : []),
                 { label: 'Etot', latex: 'E_{\\text{tot}}', value: insp.eTotal, color: '#E2E8F0' },
@@ -357,7 +361,15 @@ export function Unit6RollingRaceLab({ onSwitchLab }: { onSwitchLab: (labId: stri
             </div>
             <MathFormula
               displayMode
-              latex={`a = \\frac{g\\sin\\theta}{1 + c} = ${insp.accel.toFixed(2)}\\text{ m/s}^2, \\quad v = R\\omega`}
+              latex={
+                inspOnRamp
+                  ? params.rollingResistanceEnabled
+                    ? `a = \\frac{g(\\sin\\theta - \\mu_r\\cos\\theta)}{1 + c} = ${insp.accel.toFixed(2)}\\text{ m/s}^2, \\quad v = R\\omega`
+                    : `a = \\frac{g\\sin\\theta}{1 + c} = ${insp.accel.toFixed(2)}\\text{ m/s}^2, \\quad v = R\\omega`
+                  : params.rollingResistanceEnabled && inspBodyState.v > 1e-4
+                    ? `a = -\\frac{\\mu_r g}{1 + c} = ${insp.accel.toFixed(2)}\\text{ m/s}^2 \\text{ (flat runout)}, \\quad v = R\\omega`
+                    : `a = 0 = ${insp.accel.toFixed(2)}\\text{ m/s}^2 \\text{ (flat runout)}, \\quad v = R\\omega`
+              }
             />
             <MathFormula
               displayMode

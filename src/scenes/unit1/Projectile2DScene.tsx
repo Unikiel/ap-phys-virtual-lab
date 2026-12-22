@@ -14,7 +14,7 @@ interface Projectile2DSceneProps {
   params: Projectile2DParams;
   state: Projectile2DState;
   derived: Projectile2DDerived;
-  trail: { x: number; y: number }[];
+  trail: { x: number; y: number; cartX: number }[];
   showVectors: boolean;
   showVectorLabels: boolean;
 }
@@ -36,23 +36,18 @@ export function Projectile2DScene({
 
   const trailGeo = useMemo(() => {
     if (trail.length < 2) return null;
+    const isCartFrame = params.mode === 'relative-frame' && params.observerFrame === 'cart';
     const pts = trail.map(
-      (p) =>
-        new THREE.Vector3(
-          params.mode === 'relative-frame' && params.observerFrame === 'cart'
-            ? p.x - state.cartX
-            : p.x,
-          p.y + 0.15,
-          0,
-        ),
+      (p) => new THREE.Vector3(isCartFrame ? p.x - p.cartX : p.x, p.y + 0.15, 0),
     );
     const curve = new THREE.CatmullRomCurve3(pts);
     return new THREE.TubeGeometry(curve, Math.min(120, trail.length * 2), 0.024, 8, false);
-  }, [trail, params.mode, params.observerFrame, state.cartX]);
+  }, [trail, params.mode, params.observerFrame]);
 
   const ballX = state.x + frameShiftX;
   const ballY = state.y + 0.15;
   const barrelRad = (params.launchAngleDeg * Math.PI) / 180;
+  const cartBarrelRad = ((params.cartLaunchAngleDeg ?? 90) * Math.PI) / 180;
   const displayedVx =
     params.mode === 'relative-frame' && params.observerFrame === 'cart'
       ? derived.relVx
@@ -86,7 +81,11 @@ export function Projectile2DScene({
           )}
           {/* Brass Elevation Cannon Barrel */}
           <group position={[0, params.launchHeight + 0.16, 0]} rotation={[0, 0, barrelRad]}>
-            <mesh position={[0.38, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.14, 0.14, 0.28, 20]} />
+              <meshStandardMaterial color="#475569" metalness={0.75} roughness={0.32} />
+            </mesh>
+            <mesh position={[0.38, 0, 0]} rotation={[0, 0, -Math.PI / 2]} castShadow>
               <cylinderGeometry args={[0.1, 0.13, 0.82, 20]} />
               <meshStandardMaterial color="#F59E0B" metalness={0.8} roughness={0.24} />
             </mesh>
@@ -103,16 +102,22 @@ export function Projectile2DScene({
           )}
         </group>
       ) : (
-        /* Moving Cart Vertical Ballistic Launcher */
+        /* Moving Cart Adjustable Ballistic Launcher */
         <group position={[state.cartX + frameShiftX, 0.26, 0]}>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[1.05, 0.28, 0.62]} />
             <meshStandardMaterial map={metalTex.map} metalness={0.68} roughness={0.28} color="#94A3B8" />
           </mesh>
-          <mesh position={[0, 0.26, 0]} castShadow>
-            <cylinderGeometry args={[0.14, 0.17, 0.3, 20]} />
-            <meshStandardMaterial color="#F59E0B" metalness={0.8} roughness={0.25} />
-          </mesh>
+          <group position={[0, 0.14, 0]} rotation={[0, 0, cartBarrelRad - Math.PI / 2]}>
+            <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.13, 0.13, 0.26, 20]} />
+              <meshStandardMaterial color="#475569" metalness={0.75} roughness={0.32} />
+            </mesh>
+            <mesh position={[0, 0.16, 0]} castShadow>
+              <cylinderGeometry args={[0.13, 0.16, 0.34, 20]} />
+              <meshStandardMaterial color="#F59E0B" metalness={0.8} roughness={0.25} />
+            </mesh>
+          </group>
         </group>
       )}
 
@@ -174,11 +179,15 @@ export function Projectile2DScene({
       />
       <VectorArrow3D
         origin={[ballX, ballY, 0]}
-        vector={[0, derived.ay, 0]}
+        vector={params.dragEnabled && !state.landed ? [0, derived.ay, 0] : [0, -params.gravity, 0]}
         scale={0.1}
         minLength={0.48}
         color="#FB7185"
-        labelLatex={`\\vec{g} = ${Math.abs(derived.ay).toFixed(1)}\\text{ m/s}^2`}
+        labelLatex={
+          params.dragEnabled && !state.landed
+            ? `a_y = ${derived.ay.toFixed(1)}\\text{ m/s}^2`
+            : `\\vec{g} = ${params.gravity.toFixed(2)}\\text{ m/s}^2`
+        }
         labelOffset={[0, -0.12, 0]}
         visible={showVectors}
         showLabel={showVectorLabels}

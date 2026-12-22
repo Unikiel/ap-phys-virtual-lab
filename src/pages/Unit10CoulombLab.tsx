@@ -13,6 +13,8 @@ import { MathFormula } from '../components/MathFormula';
 import { ParamControl } from '../components/ParamControl';
 import { useProgress } from '../store/progressStore';
 
+const FIELD_X_RANGE: [number, number] = [-2.8, 2.8];
+
 export function Unit10CoulombLab({ onSwitchLab }: { onSwitchLab: (labId: string) => void }) {
   const lab = getLabById('lab-10-1')!;
   const { markLabInProgress } = useProgress();
@@ -281,6 +283,7 @@ export function Unit10CoulombLab({ onSwitchLab }: { onSwitchLab: (labId: string)
           title="Electric Field Magnitude |E(x)| Across Domain"
           xLabel="Horizontal Position x (m)"
           yLabel="|E| (kN/C)"
+          xRange={FIELD_X_RANGE}
           traces={[
             {
               label: '|E|',

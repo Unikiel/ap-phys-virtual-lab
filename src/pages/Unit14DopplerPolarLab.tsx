@@ -203,6 +203,7 @@ export function Unit14DopplerPolarLab({ onSwitchLab }: { onSwitchLab: (labId: st
             <EnergyBarChart
               title="Polarizer Stage Intensity"
               unitLabel="W/m²"
+              maxScale={200}
               bars={[
                 { label: 'I0', latex: 'I_0', value: params.incidentIntensity, color: '#38BDF8' },
                 { label: 'I1', latex: 'I_1', value: derived.iAfterPolarizer1, color: '#FBBF24' },
@@ -249,6 +250,7 @@ export function Unit14DopplerPolarLab({ onSwitchLab }: { onSwitchLab: (labId: st
           title="Malus’s Law Transmitted Intensity I₂(θ)"
           xLabel="Analyzer Angle θ (°)"
           yLabel="Intensity (W/m²)"
+          xRange={[0, 360]}
           traces={[
             {
               label: 'I2',

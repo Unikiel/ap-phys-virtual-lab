@@ -19,6 +19,8 @@ export function StandingWaveScene({
 }: StandingWaveSceneProps) {
   const visualLen = 2.4 + (params.stringLengthM - 1.2) * 1.1;
   const stringY = 1.25;
+  // Visual slow-motion factor applied ONLY to 3D scene animation time so physics & graphs remain exact
+  const visualBeatTime = simTime * 0.28;
 
   // Crisp unlit <Line> wave curve (no 3D tube modeling for waves!)
   const wavePoints = useMemo(() => {
@@ -31,11 +33,11 @@ export function StandingWaveScene({
       const y =
         params.mode === 'standing-string'
           ? stringY + evaluateStandingDisplacement(u, visualPhaseRad, params)
-          : stringY + evaluateBeatDisplacement(u * 6.0, simTime, params) * endTaper;
+          : stringY + evaluateBeatDisplacement(u * 6.0, visualBeatTime, params) * endTaper;
       pts.push([x, y, 0]);
     }
     return pts;
-  }, [params, visualLen, visualPhaseRad, simTime]);
+  }, [params, visualLen, visualPhaseRad, visualBeatTime]);
 
   // Crisp unlit dashed upper & lower envelopes
   const { upperEnvPts, lowerEnvPts } = useMemo(() => {
@@ -51,14 +53,14 @@ export function StandingWaveScene({
       } else {
         const endTaper = Math.min(1, u * 16, (1 - u) * 16);
         const dk = (2 * Math.PI * (params.freq1Hz - params.freq2Hz)) / 4.5;
-        const dw = 2 * Math.PI * (params.freq1Hz - params.freq2Hz) * 0.28;
-        env = 0.48 * Math.abs(Math.cos(0.5 * (dk * (u * 6.0) - dw * simTime))) * endTaper;
+        const dw = 2 * Math.PI * (params.freq1Hz - params.freq2Hz);
+        env = 0.48 * Math.abs(Math.cos(0.5 * (dk * (u * 6.0) - dw * visualBeatTime))) * endTaper;
       }
       upper.push([x, stringY + env, 0]);
       lower.push([x, stringY - env, 0]);
     }
     return { upperEnvPts: upper, lowerEnvPts: lower };
-  }, [params, visualLen, simTime]);
+  }, [params, visualLen, visualBeatTime]);
 
   const nodes = useMemo(() => {
     const list: number[] = [];

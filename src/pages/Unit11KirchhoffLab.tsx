@@ -12,6 +12,8 @@ import { MathFormula } from '../components/MathFormula';
 import { ParamControl } from '../components/ParamControl';
 import { useProgress } from '../store/progressStore';
 
+const R3_X_RANGE: [number, number] = [4, 60];
+
 export function Unit11KirchhoffLab({ onSwitchLab }: { onSwitchLab: (labId: string) => void }) {
   const lab = getLabById('lab-11-2')!;
   const { markLabInProgress } = useProgress();
@@ -214,6 +216,7 @@ export function Unit11KirchhoffLab({ onSwitchLab }: { onSwitchLab: (labId: strin
           title="Total & Branch Currents vs. Outer Branch Resistance"
           xLabel="Outer Branch R3 (Ω)"
           yLabel="Current (A)"
+          xRange={R3_X_RANGE}
           traces={[
             {
               label: 'I1',

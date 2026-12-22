@@ -105,7 +105,7 @@ export function Unit7ShmLab({ onSwitchLab }: { onSwitchLab: (labId: string) => v
             ? { t: curr.t, coord: curr.x, vel: curr.v, force: d.restoringForce }
             : {
                 t: curr.t,
-                coord: (curr.theta * 180) / Math.PI,
+                coord: curr.theta,
                 vel: p.length * curr.omega,
                 force: d.restoringForce,
               },
@@ -132,7 +132,7 @@ export function Unit7ShmLab({ onSwitchLab }: { onSwitchLab: (labId: string) => v
         ? { t: curr.t, coord: curr.x, vel: curr.v, force: d.restoringForce }
         : {
             t: curr.t,
-            coord: (curr.theta * 180) / Math.PI,
+            coord: curr.theta,
             vel: p.length * curr.omega,
             force: d.restoringForce,
           },
@@ -228,6 +228,7 @@ export function Unit7ShmLab({ onSwitchLab }: { onSwitchLab: (labId: string) => v
               Live Oscillator Energy Partition
             </div>
             <EnergyBarChart
+              maxScale={Math.max(0.1, simState.eInitial * 1.05)}
               bars={[
                 { label: 'K', latex: 'K', value: derived.kEnergy, color: '#38BDF8' },
                 {
@@ -236,7 +237,7 @@ export function Unit7ShmLab({ onSwitchLab }: { onSwitchLab: (labId: string) => v
                   value: derived.uEnergy,
                   color: '#34D399',
                 },
-                ...(params.dampingEnabled
+                ...(params.dampingEnabled || derived.eThermal > 0.01
                   ? [{ label: 'Eth', latex: 'E_{\\text{th}}', value: derived.eThermal, color: '#FB7185' }]
                   : []),
                 { label: 'Etot', latex: 'E_{\\text{tot}}', value: derived.eTotal, color: '#E2E8F0' },
@@ -372,13 +373,13 @@ export function Unit7ShmLab({ onSwitchLab }: { onSwitchLab: (labId: string) => v
           <LiveCanvasGraph
             title={isSpring ? 'Position x(t) & Velocity v(t)' : 'Angle θ(t) & Tangential Speed v(t)'}
             xLabel="Time t (s)"
-            yLabel={isSpring ? 'x (m) / v (m/s)' : 'θ (deg) / v (m/s)'}
+            yLabel={isSpring ? 'x (m) / v (m/s)' : 'θ (rad) / v (m/s)'}
             traces={[
               {
                 label: isSpring ? 'x' : 'θ',
                 latex: isSpring ? 'x(t)' : '\\theta(t)',
                 color: '#38BDF8',
-                unit: isSpring ? 'm' : '°',
+                unit: isSpring ? 'm' : 'rad',
                 values: samples.map((s) => ({ x: s.t, y: s.coord })),
               },
               {

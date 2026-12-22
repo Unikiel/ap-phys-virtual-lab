@@ -107,6 +107,10 @@ export function Unit9IdealGasLab({ onSwitchLab }: { onSwitchLab: (labId: string)
   };
 
   const derived = useMemo(() => computeIdealGasDerived(params), [params]);
+  const pvXRange = useMemo<[number, number]>(
+    () => [0, Math.max(45, ...derived.pvPath.map((p) => p.vL)) * 1.08],
+    [derived.pvPath],
+  );
 
   return (
     <LabStudioShell
@@ -194,6 +198,19 @@ export function Unit9IdealGasLab({ onSwitchLab }: { onSwitchLab: (labId: string)
             </div>
             <EnergyBarChart
               title="First Law Energy Balance (kJ)"
+              unitLabel="kJ"
+              signed
+              maxScale={Math.max(
+                4,
+                Math.ceil(
+                  Math.max(
+                    Math.abs(derived.heatQKJ),
+                    Math.abs(derived.workOnGasKJ),
+                    Math.abs(derived.deltaUKJ),
+                    params.moles * 8.314 * params.initialTempK * 0.0025,
+                  ),
+                ),
+              )}
               bars={[
                 { label: 'Q', latex: 'Q', value: derived.heatQKJ, color: '#FB7185' },
                 { label: 'W', latex: 'W_{\\text{on}}', value: derived.workOnGasKJ, color: '#FACC15' },
@@ -270,6 +287,7 @@ export function Unit9IdealGasLab({ onSwitchLab }: { onSwitchLab: (labId: string)
           title="Live P–V Diagram Trajectory"
           xLabel="Volume V (L)"
           yLabel="Pressure P (kPa)"
+          xRange={pvXRange}
           traces={[
             {
               label: 'P(V)',

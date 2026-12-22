@@ -81,14 +81,20 @@ export function Unit13MirrorLab({ onSwitchLab }: { onSwitchLab: (labId: string) 
   // Analytical image-distance s_i vs object-distance s_o curve
   const siCurve = useMemo(() => {
     const pts: { x: number; y: number }[] = [];
-    for (let so = 0.4; so <= 3.4; so += 0.08) {
+    const f = derived.signedFocalM;
+    let insertedAsymptoteBreak = false;
+    for (let so = 0.32; so <= 4.5; so += 0.06) {
+      if (f > 0 && Number.isFinite(f) && !insertedAsymptoteBreak && so >= f) {
+        pts.push({ x: f, y: Number.NaN });
+        insertedAsymptoteBreak = true;
+      }
       const d = computeMirrorDerived({ ...params, objectDistM: so });
       if (!d.isAtFocalPoint && Math.abs(d.imageDistM) <= 6) {
         pts.push({ x: so, y: d.imageDistM });
       }
     }
     return pts;
-  }, [params]);
+  }, [params, derived.signedFocalM]);
 
   return (
     <LabStudioShell
@@ -236,6 +242,7 @@ export function Unit13MirrorLab({ onSwitchLab }: { onSwitchLab: (labId: string) 
           title="Image Distance vs. Object Distance"
           xLabel="Object Distance sₒ (m)"
           yLabel="Image Distance sᵢ (m)"
+          xRange={[0.3, 4.5]}
           traces={[
             {
               label: 'si',

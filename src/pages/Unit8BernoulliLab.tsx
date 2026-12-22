@@ -4,6 +4,8 @@ import {
   createInitialBernoulliState,
   DEFAULT_BERNOULLI_PARAMS,
   stepBernoulliFlow,
+  VAPOR_PRESSURE_KPA,
+  VENTURI_HALF_LEN,
   type BernoulliFlowParams,
   type BernoulliFlowState,
   type BernoulliMode,
@@ -17,6 +19,7 @@ import { ParamControl } from '../components/ParamControl';
 import { useProgress } from '../store/progressStore';
 
 const FIXED_DT = 1 / 120;
+const VENTURI_X_RANGE: [number, number] = [-VENTURI_HALF_LEN, VENTURI_HALF_LEN];
 
 export function Unit8BernoulliLab({ onSwitchLab }: { onSwitchLab: (labId: string) => void }) {
   const lab = getLabById('lab-8-2')!;
@@ -105,19 +108,25 @@ export function Unit8BernoulliLab({ onSwitchLab }: { onSwitchLab: (labId: string
     const pTrace: { x: number; y: number }[] = [];
     const vTrace: { x: number; y: number }[] = [];
     for (let i = 0; i <= 56; i++) {
-      const x = -2.8 + (i / 56) * 5.6;
+      const x = -VENTURI_HALF_LEN + (i / 56) * (VENTURI_HALF_LEN * 2);
       const absX = Math.abs(x);
       const w = absX >= 1.65 ? 0 : 0.5 * (1 + Math.cos((Math.PI * absX) / 1.65));
       const area = params.inletArea + (params.throatArea - params.inletArea) * w;
       const v = derived.flowRateQ / area;
-      const pKPa =
+      const idealPKPa =
         params.inletPressureKPa +
         (0.5 * params.fluidDensity * (params.inletSpeed * params.inletSpeed - v * v)) / 1000;
+      const pKPa = Math.max(VAPOR_PRESSURE_KPA, idealPKPa);
       pTrace.push({ x, y: pKPa });
       vTrace.push({ x, y: v });
     }
     return { pTrace, vTrace };
   }, [params, derived.flowRateQ]);
+
+  const torricelliXRange = useMemo<[number, number]>(
+    () => [0, params.tankHeight],
+    [params.tankHeight],
+  );
 
   const torricelliRangeCurve = useMemo(() => {
     const pts: { x: number; y: number }[] = [];
@@ -357,6 +366,7 @@ export function Unit8BernoulliLab({ onSwitchLab }: { onSwitchLab: (labId: string
               title="Static Pressure Profile P(x) Along Venturi Pipe"
               xLabel="Axial Position x (m)"
               yLabel="Pressure P (kPa)"
+              xRange={VENTURI_X_RANGE}
               traces={[
                 {
                   label: 'P(x)',
@@ -371,6 +381,7 @@ export function Unit8BernoulliLab({ onSwitchLab }: { onSwitchLab: (labId: string
               title="Flow Speed Profile v(x) Along Venturi Pipe"
               xLabel="Axial Position x (m)"
               yLabel="Speed v (m/s)"
+              xRange={VENTURI_X_RANGE}
               traces={[
                 {
                   label: 'v(x)',
@@ -387,6 +398,7 @@ export function Unit8BernoulliLab({ onSwitchLab }: { onSwitchLab: (labId: string
             title="Horizontal Jet Range R(h) vs. Spout Depth h"
             xLabel="Spout Depth h (m)"
             yLabel="Landing Range R (m)"
+            xRange={torricelliXRange}
             traces={[
               {
                 label: 'R(h)',

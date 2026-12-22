@@ -80,4 +80,30 @@ describe('Unit 3 Lab 3.2 — Work-Energy & Power Hoist Physics', () => {
     // For constant acceleration from rest, v_avg = 0.5 * v_final => P_avg = 0.5 * P_inst
     expect(derived.pAvg).toBeCloseTo(0.5 * derived.pInst, 1);
   });
+
+  it('guards the x = 0 backstop before RK4 so insufficient force produces zero phantom work and zero drift', () => {
+    const params: PowerHoistParams = {
+      ...DEFAULT_POWER_HOIST_PARAMS,
+      mode: 'power-winch',
+      mass: 10.0,
+      appliedForce: 10, // Far below m*g*sin(30°) = 49.05 N
+      inclineDeg: 30,
+      gravity: 9.81,
+      frictionEnabled: false,
+      dragEnabled: false,
+    };
+
+    let state = createInitialPowerHoistState();
+    for (let i = 0; i < 240; i++) {
+      state = stepPowerHoist(state, params, 1 / 240);
+    }
+    const derived = computePowerHoistDerived(state, params);
+
+    expect(state.x).toBe(0);
+    expect(state.v).toBe(0);
+    expect(state.wApplied).toBe(0);
+    expect(state.wNet).toBe(0);
+    expect(derived.accel).toBe(0);
+    expect(derived.workEnergyDriftPercent).toBe(0);
+  });
 });

@@ -90,7 +90,13 @@ export function computeBohrBlackbodyDerived(p: BohrBlackbodyParams): BohrBlackbo
   const photonFreqPHz = 299.792458 / photonWavelengthNm;
   const lowN = Math.min(ni, nf);
   const seriesLabel =
-    lowN === 1 ? 'Lyman (UV)' : lowN === 2 ? 'Balmer (Visible)' : 'Paschen (IR)';
+    lowN === 1
+      ? 'Lyman (UV)'
+      : lowN === 2
+        ? 'Balmer (Visible)'
+        : lowN === 3
+          ? 'Paschen (IR)'
+          : 'Brackett (IR)';
   const photonHex =
     photonWavelengthNm < 380
       ? '#A855F7'

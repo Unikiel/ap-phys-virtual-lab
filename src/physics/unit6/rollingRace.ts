@@ -112,7 +112,7 @@ function computeBodyDerived(
   const inertia = c * params.mass * params.radius * params.radius;
   const accel = bodyAccel(body.s, body.v, c, params);
   const onRamp = body.s < RAMP_LENGTH;
-  const staticFriction = onRamp ? c * params.mass * accel : 0;
+  const staticFriction = c * params.mass * accel;
   const height = onRamp ? (RAMP_LENGTH - body.s) * Math.sin(rad) : 0;
   const kTrans = 0.5 * params.mass * body.v * body.v;
   const kRot = 0.5 * c * params.mass * body.v * body.v;
@@ -171,30 +171,95 @@ function stepSingleBody(
   if (body.s >= MAX_PATH_S) return body;
 
   const rad = (params.inclineDeg * Math.PI) / 180;
-  const [sRaw, vRaw] = rk4Step([body.s, body.v], dt, ([s, v]) => [
+  let sCur = body.s;
+  let vCur = body.v;
+  let dtRem = dt;
+  let dThermal = 0;
+  let finishTime = body.finishTime;
+
+  // Step 1: Ramp segment (split cleanly at RAMP_LENGTH to avoid discontinuity drift)
+  if (sCur < RAMP_LENGTH) {
+    const aRamp = bodyAccel(sCur, vCur, c, params);
+    const sEndRampStep = sCur + vCur * dtRem + 0.5 * aRamp * dtRem * dtRem;
+    if (sEndRampStep >= RAMP_LENGTH) {
+      const dsRamp = RAMP_LENGTH - sCur;
+      const dtRamp =
+        aRamp > 1e-9
+          ? clamp((-vCur + Math.sqrt(vCur * vCur + 2 * aRamp * dsRamp)) / aRamp, 0, dtRem)
+          : clamp(dsRamp / Math.max(vCur, 1e-9), 0, dtRem);
+      const vAtBottom = Math.sqrt(Math.max(0, vCur * vCur + 2 * aRamp * dsRamp));
+      if (params.rollingResistanceEnabled && dsRamp > 0) {
+        dThermal += params.muRolling * params.mass * params.gravity * Math.cos(rad) * dsRamp;
+      }
+      if (finishTime === null) {
+        finishTime = tNext - (dtRem - dtRamp);
+      }
+      sCur = RAMP_LENGTH;
+      vCur = vAtBottom;
+      dtRem -= dtRamp;
+    } else {
+      const [sRaw, vRaw] = rk4Step([sCur, vCur], dtRem, ([s, v]) => [
+        v,
+        bodyAccel(s, v, c, params),
+      ]);
+      const sNext = clamp(sRaw, 0, RAMP_LENGTH);
+      const vNext = Math.max(0, vRaw);
+      const ds = Math.max(0, sNext - sCur);
+      if (params.rollingResistanceEnabled && ds > 0) {
+        dThermal += params.muRolling * params.mass * params.gravity * Math.cos(rad) * ds;
+      }
+      return {
+        s: sNext,
+        v: vNext,
+        eThermal: body.eThermal + dThermal,
+        finishTime,
+      };
+    }
+  }
+
+  if (dtRem <= 1e-12) {
+    return {
+      s: sCur,
+      v: vCur,
+      eThermal: body.eThermal + dThermal,
+      finishTime,
+    };
+  }
+
+  // Step 2: Flat runout segment (sCur >= RAMP_LENGTH)
+  const [sRaw, vRaw] = rk4Step([sCur, vCur], dtRem, ([s, v]) => [
     v,
     bodyAccel(s, v, c, params),
   ]);
-
-  const sNext = clamp(sRaw, 0, MAX_PATH_S);
+  const sNext = clamp(sRaw, RAMP_LENGTH, MAX_PATH_S);
   const vNext = Math.max(0, vRaw);
-  const ds = Math.max(0, sNext - body.s);
+  const dsFlat = Math.max(0, sNext - sCur);
 
-  let dThermal = 0;
-  if (params.rollingResistanceEnabled && ds > 0) {
-    const onRamp = body.s < RAMP_LENGTH;
-    const gNorm = onRamp ? params.gravity * Math.cos(rad) : params.gravity;
-    dThermal = params.muRolling * params.mass * gNorm * ds;
+  if (sNext >= MAX_PATH_S) {
+    const aFlat = bodyAccel(sCur, vCur, c, params);
+    const vHitSq = Math.max(0, vCur * vCur + 2 * aFlat * dsFlat);
+    if (params.rollingResistanceEnabled && dsFlat > 0) {
+      dThermal += params.muRolling * params.mass * params.gravity * dsFlat;
+    }
+    if (vHitSq > 0) {
+      // Transfer remaining translational + rotational kinetic energy into bumper thermal energy
+      dThermal += 0.5 * (1 + c) * params.mass * vHitSq;
+    }
+    return {
+      s: MAX_PATH_S,
+      v: 0,
+      eThermal: body.eThermal + dThermal,
+      finishTime,
+    };
   }
 
-  let finishTime = body.finishTime;
-  if (finishTime === null && sNext >= RAMP_LENGTH) {
-    finishTime = tNext;
+  if (params.rollingResistanceEnabled && dsFlat > 0) {
+    dThermal += params.muRolling * params.mass * params.gravity * dsFlat;
   }
 
   return {
     s: sNext,
-    v: sNext >= MAX_PATH_S ? 0 : vNext,
+    v: vNext,
     eThermal: body.eThermal + dThermal,
     finishTime,
   };

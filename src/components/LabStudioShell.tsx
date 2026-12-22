@@ -151,7 +151,7 @@ export function LabStudioShell({
           </div>
 
           <div
-            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] ${
+            className={`flex min-h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] ${
               driftIsWarning
                 ? 'border-amber-500/35 bg-amber-500/10 text-amber-300'
                 : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
@@ -177,7 +177,7 @@ export function LabStudioShell({
             </Canvas>
 
             {/* Compact Telemetry HUD */}
-            <div className="pointer-events-none absolute left-2.5 right-2.5 top-2.5 flex max-w-[calc(100%-1.25rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-2.5 py-1.5 text-[11px] backdrop-blur-md sm:left-3 sm:right-auto sm:top-3 sm:gap-x-4 sm:px-3 sm:text-xs">
+            <div className="pointer-events-none absolute left-2.5 right-2.5 top-2.5 flex max-w-[calc(100%-1.25rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-2.5 py-1.5 text-[11px] backdrop-blur-md sm:left-3 sm:right-auto sm:top-3 sm:max-w-[calc(100%-1.5rem)] sm:gap-x-4 sm:px-3 sm:text-xs [&>*]:min-h-5 [&>*]:whitespace-nowrap">
               {telemetryHud}
             </div>
           </div>

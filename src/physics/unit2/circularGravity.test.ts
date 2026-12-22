@@ -91,6 +91,15 @@ describe('Unit 2 Lab 2.2 — Conical, Vertical Circle, Banked Curve & Gravity Or
       }
     }
     expect(wentSlack).toBe(true);
+
+    // Continue until string snaps taut again: track physical eJerkLoss separately from RK4 drift
+    for (let i = 0; i < 600 && !s.hadSlackJerk; i++) {
+      s = stepCircularGravity(s, params, 1 / 240);
+    }
+    expect(s.hadSlackJerk).toBe(true);
+    expect(s.eJerkLoss).toBeGreaterThan(0.5);
+    const dAfter = computeCircularGravityDerived(s, params);
+    expect(dAfter.energyDriftPercent).toBeLessThan(0.1);
   });
 
   it('satisfies exact frictionless banked curve v_ideal = sqrt(Rg tan θ) with f_s = 0 and F_n = mg/cos θ', () => {

@@ -46,4 +46,37 @@ describe('Unit 13 Lab 13.1 — Spherical Mirror Equation & Magnification', () =>
     expect(dCvx.isReal).toBe(false);
     expect(dCvx.isUpright).toBe(true);
   });
+
+  it('flags the concave focal asymptote s_o = f and satisfies mirror equation invariants across regimes', () => {
+    const atFocus = computeMirrorDerived({
+      ...DEFAULT_MIRROR_PARAMS,
+      mirrorType: 'concave',
+      focalMagM: 1.2,
+      objectDistM: 1.2,
+    });
+    expect(atFocus.isAtFocalPoint).toBe(true);
+
+    for (const so of [0.5, 0.85, 1.4, 2.5, 4.2]) {
+      const p: SphericalMirrorParams = {
+        ...DEFAULT_MIRROR_PARAMS,
+        mirrorType: 'concave',
+        focalMagM: 1.0,
+        objectDistM: so,
+        objectHeightM: 0.5,
+      };
+      const d = computeMirrorDerived(p);
+      expect(1 / d.imageDistM + 1 / so).toBeCloseTo(1 / d.signedFocalM, 6);
+      expect(d.imageHeightM / p.objectHeightM).toBeCloseTo(-d.imageDistM / so, 6);
+    }
+
+    const plane = computeMirrorDerived({
+      ...DEFAULT_MIRROR_PARAMS,
+      mirrorType: 'plane',
+      objectDistM: 1.8,
+      objectHeightM: 0.6,
+    });
+    expect(plane.imageDistM).toBeCloseTo(-1.8, 6);
+    expect(plane.magnification).toBeCloseTo(1.0, 6);
+    expect(plane.isReal).toBe(false);
+  });
 });

@@ -47,7 +47,15 @@ export function TorqueInertiaScene({
 
     const m1CenterY = ly - hangerLen - h1 / 2;
     const m2CenterY = ry - hangerLen - h2 / 2;
-    const fnTotal = (params.m1 + params.m2 + params.beamMass) * params.gravity;
+    const atStop = Math.abs(state.theta) >= 0.52 - 1e-4 && Math.abs(state.omega) < 1e-4;
+    const fnTotal = Math.max(
+      0,
+      (params.m1 + params.m2 + params.beamMass) * params.gravity +
+        (atStop
+          ? 0
+          : (params.m2 * params.r2 - params.m1 * params.r1) *
+            (derived.alpha * cosT - state.omega * state.omega * sinT)),
+    );
 
     return (
       <group key="beam-balance">
@@ -272,7 +280,11 @@ export function TorqueInertiaScene({
         minLength={0.36}
         maxLength={1.1}
         color="#34D399"
-        labelLatex={`\\tau = RT = ${derived.tauNet.toFixed(2)}\\text{ N}\\cdot\\text{m}`}
+        labelLatex={
+          params.dampingEnabled
+            ? `\\tau_{\\text{cable}} = RT = ${derived.tau1.toFixed(2)}\\text{ N}\\cdot\\text{m}`
+            : `\\sum\\tau = RT = ${derived.tau1.toFixed(2)}\\text{ N}\\cdot\\text{m}`
+        }
         labelOffset={[0.68, -0.05, 0]}
         visible={showVectors}
         showLabel={showVectorLabels}

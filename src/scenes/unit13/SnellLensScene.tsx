@@ -12,6 +12,25 @@ interface SnellLensSceneProps {
   showVectorLabels: boolean;
 }
 
+function clipRaySegment(
+  from: [number, number, number],
+  target: [number, number, number],
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+): [number, number, number] {
+  const dx = target[0] - from[0];
+  const dy = target[1] - from[1];
+  let t = 1;
+  if (dx > 1e-6 && target[0] > maxX) t = Math.min(t, (maxX - from[0]) / dx);
+  if (dx < -1e-6 && target[0] < minX) t = Math.min(t, (minX - from[0]) / dx);
+  if (dy > 1e-6 && target[1] > maxY) t = Math.min(t, (maxY - from[1]) / dy);
+  if (dy < -1e-6 && target[1] < minY) t = Math.min(t, (minY - from[1]) / dy);
+  t = Math.max(0, t);
+  return [from[0] + dx * t, from[1] + dy * t, 0];
+}
+
 export function SnellLensScene({
   params,
   derived,
@@ -207,7 +226,8 @@ export function SnellLensScene({
   const hasFiniteImg = !derived.isAtFocalPoint && Math.abs(derived.imageDistM) < 6.5;
   const imgX = hasFiniteImg ? derived.imageDistM : 0; // Lenses: real (+s_i) on right (+x), virtual (-s_i) on left (-x)
   const imgH = hasFiniteImg ? Math.max(-1.35, Math.min(1.35, derived.imageHeightM)) : 0;
-  const imgTopY = axisY + imgH;
+  const trueImgTopY = axisY + derived.imageHeightM;
+  const trueImgTip: [number, number, number] = [imgX, trueImgTopY, 0];
   const fMag = params.lensFocalMagM;
 
   // Ray 1 (Parallel -> Refracted through far focus +f for converging, or away from near focus -f for diverging)
@@ -216,11 +236,25 @@ export function SnellLensScene({
     params.lensType === 'converging'
       ? new THREE.Vector3(fMag, axisY - objTopY, 0).normalize()
       : new THREE.Vector3(fMag, objTopY - axisY, 0).normalize();
-  const r1End: [number, number, number] = [r1Hit[0] + r1Dir.x * 3.6, r1Hit[1] + r1Dir.y * 3.6, 0];
+  const r1Len =
+    derived.isReal && hasFiniteImg
+      ? Math.max(3.6, Math.hypot(imgX - r1Hit[0], trueImgTopY - r1Hit[1]) + 0.4)
+      : 3.6;
+  const r1End: [number, number, number] = [r1Hit[0] + r1Dir.x * r1Len, r1Hit[1] + r1Dir.y * r1Len, 0];
+  const r1VirtualEnd = clipRaySegment(r1Hit, trueImgTip, -6.5, 6.5, 0.15, 3.2);
 
   // Ray 2 (Undeviated optical center ray)
   const r2Dir = new THREE.Vector3(params.objectDistM, -params.objectHeightM, 0).normalize();
-  const r2End: [number, number, number] = [r2Dir.x * 3.6, axisY + r2Dir.y * 3.6, 0];
+  const r2Len =
+    derived.isReal && hasFiniteImg
+      ? Math.max(3.6, Math.hypot(imgX, trueImgTopY - axisY) + 0.4)
+      : 3.6;
+  const r2End: [number, number, number] = [r2Dir.x * r2Len, axisY + r2Dir.y * r2Len, 0];
+  const r2VirtualEnd = clipRaySegment([objX, objTopY, 0], trueImgTip, -6.5, 6.5, 0.15, 3.2);
+
+  // Ray 3 (Focal -> Parallel)
+  const r3EndX = derived.isReal && hasFiniteImg ? Math.max(3.6, imgX + 0.4) : 3.6;
+  const r3VirtualEnd = clipRaySegment([0, trueImgTopY, 0], trueImgTip, -6.5, 6.5, 0.15, 3.2);
 
   return (
     <group key={`thin-lens-${params.lensType}`}>
@@ -326,17 +360,20 @@ export function SnellLensScene({
           <RayBeam3D from={[objX, objTopY, 0]} to={r1Hit} color="#FDE047" />
           <RayBeam3D from={r1Hit} to={r1End} color="#FDE047" />
           {!derived.isReal && hasFiniteImg && (
-            <RayBeam3D from={r1Hit} to={[imgX, imgTopY, 0]} color="#FDE047" dashed />
+            <RayBeam3D from={r1Hit} to={r1VirtualEnd} color="#FDE047" dashed />
           )}
 
           <RayBeam3D from={[objX, objTopY, 0]} to={r2End} color="#38BDF8" />
+          {!derived.isReal && hasFiniteImg && imgX < objX && (
+            <RayBeam3D from={[objX, objTopY, 0]} to={r2VirtualEnd} color="#38BDF8" dashed />
+          )}
 
-          {hasFiniteImg && Math.abs(imgH) < 1.15 && (
+          {hasFiniteImg && Math.abs(derived.imageHeightM) < 1.15 && (
             <>
-              <RayBeam3D from={[objX, objTopY, 0]} to={[0, imgTopY, 0]} color="#F472B6" />
-              <RayBeam3D from={[0, imgTopY, 0]} to={[3.6, imgTopY, 0]} color="#F472B6" />
+              <RayBeam3D from={[objX, objTopY, 0]} to={[0, trueImgTopY, 0]} color="#F472B6" />
+              <RayBeam3D from={[0, trueImgTopY, 0]} to={[r3EndX, trueImgTopY, 0]} color="#F472B6" />
               {!derived.isReal && (
-                <RayBeam3D from={[0, imgTopY, 0]} to={[imgX, imgTopY, 0]} color="#F472B6" dashed />
+                <RayBeam3D from={[0, trueImgTopY, 0]} to={r3VirtualEnd} color="#F472B6" dashed />
               )}
             </>
           )}

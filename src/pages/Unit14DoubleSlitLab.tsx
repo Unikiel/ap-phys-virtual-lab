@@ -96,7 +96,13 @@ export function Unit14DoubleSlitLab({ onSwitchLab }: { onSwitchLab: (labId: stri
       onToggleVectorLabels={() => {}}
       currentParams={{ ...params }}
       onLoadPreset={(loaded) =>
-        setParams({ ...DEFAULT_DOUBLE_SLIT_PARAMS, ...(loaded as Partial<DoubleSlitParams>) })
+        setParams(() => {
+          const next = { ...DEFAULT_DOUBLE_SLIT_PARAMS, ...(loaded as Partial<DoubleSlitParams>) };
+          if (next.apertureType === 'double-slit') {
+            next.slitWidthUm = Math.min(next.slitWidthUm, Math.min(18, next.slitSepUm - 2));
+          }
+          return next;
+        })
       }
       telemetryHud={
         <>
@@ -109,18 +115,37 @@ export function Unit14DoubleSlitLab({ onSwitchLab }: { onSwitchLab: (labId: stri
               {params.wavelengthNm} nm
             </span>
           </span>
-          <span className="flex items-center gap-1">
-            <MathFormula latex="\Delta y =" className="text-[var(--text-muted)]" />
-            <span className="font-mono-num font-semibold text-sky-400">
-              {derived.fringeSpacingMm.toFixed(1)} mm
-            </span>
-          </span>
-          <span className="flex items-center gap-1">
-            <MathFormula latex="\theta_1 =" className="text-[var(--text-muted)]" />
-            <span className="font-mono-num font-semibold text-amber-300">
-              {derived.firstOrderAngleDeg.toFixed(2)}°
-            </span>
-          </span>
+          {params.apertureType === 'double-slit' ? (
+            <>
+              <span className="flex items-center gap-1">
+                <MathFormula latex="\Delta y =" className="text-[var(--text-muted)]" />
+                <span className="font-mono-num font-semibold text-sky-400">
+                  {derived.fringeSpacingMm.toFixed(1)} mm
+                </span>
+              </span>
+              <span className="flex items-center gap-1">
+                <MathFormula latex="\theta_1 =" className="text-[var(--text-muted)]" />
+                <span className="font-mono-num font-semibold text-amber-300">
+                  {derived.firstOrderAngleDeg.toFixed(2)}°
+                </span>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="flex items-center gap-1">
+                <MathFormula latex="w_0 =" className="text-[var(--text-muted)]" />
+                <span className="font-mono-num font-semibold text-sky-400">
+                  {derived.centralWidthMm.toFixed(1)} mm
+                </span>
+              </span>
+              <span className="flex items-center gap-1">
+                <MathFormula latex="\theta_1 =" className="text-[var(--text-muted)]" />
+                <span className="font-mono-num font-semibold text-amber-300">
+                  {derived.singleSlitFirstMinAngleDeg.toFixed(2)}°
+                </span>
+              </span>
+            </>
+          )}
         </>
       }
       sceneContent={
@@ -141,7 +166,16 @@ export function Unit14DoubleSlitLab({ onSwitchLab }: { onSwitchLab: (labId: stri
               <button
                 key={t}
                 type="button"
-                onClick={() => updateParam('apertureType', t)}
+                onClick={() =>
+                  setParams((prev) => ({
+                    ...prev,
+                    apertureType: t,
+                    slitWidthUm:
+                      t === 'double-slit'
+                        ? Math.min(prev.slitWidthUm, Math.min(18, prev.slitSepUm - 2))
+                        : prev.slitWidthUm,
+                  }))
+                }
                 className={`rounded-lg py-1.5 text-xs font-semibold ${
                   params.apertureType === t
                     ? 'bg-emerald-400 text-slate-950'
@@ -176,7 +210,13 @@ export function Unit14DoubleSlitLab({ onSwitchLab }: { onSwitchLab: (labId: stri
               unit="μm"
               unitLatex="\mu\text{m}"
               cedTag="14.8.A"
-              onChange={(v) => updateParam('slitSepUm', v)}
+              onChange={(v) =>
+                setParams((prev) => ({
+                  ...prev,
+                  slitSepUm: v,
+                  slitWidthUm: Math.min(prev.slitWidthUm, Math.min(18, v - 2)),
+                }))
+              }
             />
           )}
           <ParamControl
@@ -185,7 +225,7 @@ export function Unit14DoubleSlitLab({ onSwitchLab }: { onSwitchLab: (labId: stri
             symbolLatex="a"
             value={params.slitWidthUm}
             min={3}
-            max={18}
+            max={params.apertureType === 'double-slit' ? Math.min(18, params.slitSepUm - 2) : 18}
             step={1}
             unit="μm"
             unitLatex="\mu\text{m}"
@@ -229,6 +269,7 @@ export function Unit14DoubleSlitLab({ onSwitchLab }: { onSwitchLab: (labId: stri
           title="Far-Field Screen Intensity I(y)"
           xLabel="Screen Position y (mm)"
           yLabel="Relative Intensity I / I₀"
+          xRange={[-120, 120]}
           traces={[
             {
               label: 'I',

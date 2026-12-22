@@ -376,6 +376,7 @@ export function Unit13SnellLensLab({ onSwitchLab }: { onSwitchLab: (labId: strin
           title="Snell Refraction Angle θ₂ vs. Incident Angle θ₁"
           xLabel="Incident Angle θ₁ (°)"
           yLabel="Refracted Angle θ₂ (°)"
+          xRange={[0, 85]}
           traces={[
             {
               label: 'theta2',

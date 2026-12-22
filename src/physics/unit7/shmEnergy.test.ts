@@ -36,6 +36,7 @@ describe('Unit 7.2 — SHM Phase & Energy Visualizer Engine', () => {
     }
     const d = computeShmEnergyDerived(state, params);
     expect(d.phaseRadius).toBeLessThan(params.amplitude * 0.85);
+    expect(d.equalEnergyX).toBeCloseTo(d.phaseRadius / Math.SQRT2, 6);
     expect(d.eThermal).toBeGreaterThan(2);
     expect(d.energyDriftPercent).toBeLessThan(0.2);
   });

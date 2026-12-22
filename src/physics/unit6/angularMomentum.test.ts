@@ -3,6 +3,7 @@ import {
   computeAngularMomentumDerived,
   createInitialAngularMomentumState,
   DEFAULT_ANGULAR_MOMENTUM_PARAMS,
+  KEPLER_MIN_R,
   stepAngularMomentum,
 } from './angularMomentum';
 
@@ -49,5 +50,54 @@ describe('Unit 6.2 — Angular Momentum Conservation & Kepler Orbit Engine', () 
     expect(maxSpeed).toBeGreaterThan(params.orbitV0 + 0.5);
     expect(finalDerived.orbitLDriftPercent).toBeLessThan(0.05);
     expect(finalDerived.orbitEDriftPercent).toBeLessThan(0.05);
+  });
+
+  it('strictly conserves E = K + U through periapsis on a highly eccentric grazing orbit', () => {
+    // Periapsis r_p ≈ 0.645 m (> KEPLER_MIN_R = 0.54 m)
+    const params = {
+      ...DEFAULT_ANGULAR_MOMENTUM_PARAMS,
+      mode: 'kepler-orbit' as const,
+      orbitR0: 3.4,
+      orbitV0: 1.5,
+      centralMu: 24.0,
+    };
+    let state = createInitialAngularMomentumState(params);
+    let minR = params.orbitR0;
+    let maxEDrift = 0;
+
+    for (let i = 0; i < 1600; i++) {
+      state = stepAngularMomentum(state, params, 1 / 240);
+      const d = computeAngularMomentumDerived(state, params);
+      if (d.r < minR) minR = d.r;
+      if (d.orbitEDriftPercent > maxEDrift) maxEDrift = d.orbitEDriftPercent;
+    }
+
+    expect(state.impactedStar).toBe(false);
+    expect(minR).toBeGreaterThan(KEPLER_MIN_R);
+    expect(minR).toBeLessThan(0.75);
+    expect(maxEDrift).toBeLessThan(0.05);
+  });
+
+  it('stops integration cleanly at stellar surface contact (r <= 0.54) instead of flying through the star', () => {
+    const params = {
+      ...DEFAULT_ANGULAR_MOMENTUM_PARAMS,
+      mode: 'kepler-orbit' as const,
+      orbitR0: 1.8,
+      orbitV0: 1.5,
+      centralMu: 24.0, // plunging orbit with r_p ≈ 0.17 < 0.54
+    };
+    let state = createInitialAngularMomentumState(params);
+    for (let i = 0; i < 600; i++) {
+      state = stepAngularMomentum(state, params, 1 / 240);
+    }
+
+    expect(state.impactedStar).toBe(true);
+    const d = computeAngularMomentumDerived(state, params);
+    expect(d.r).toBeCloseTo(KEPLER_MIN_R, 5);
+    expect(d.speed).toBe(0);
+
+    const tImpact = state.t;
+    const afterImpact = stepAngularMomentum(state, params, 1 / 240);
+    expect(afterImpact.t).toBe(tImpact);
   });
 });

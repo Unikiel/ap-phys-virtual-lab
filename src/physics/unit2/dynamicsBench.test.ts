@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ATWOOD_MAX_TRAVEL,
+  CLASSIC_MAX_TRAVEL,
   computeDynamicsBenchDerived,
   createInitialDynamicsBenchState,
   DEFAULT_DYNAMICS_BENCH_PARAMS,
+  INCLINE_RAMP_LEN,
   stepDynamicsBench,
   type DynamicsBenchParams,
 } from './dynamicsBench';
@@ -95,5 +98,49 @@ describe('Unit 2 Lab 2.1 — Classic Atwood, Modified Atwood & Spring-Incline Dy
     }
     // Starting from unstretched s = 0, maximum stretch is exactly 2 * Δx_eq
     expect(maxS).toBeCloseTo(2 * exactEq, 2);
+    expect(INCLINE_RAMP_LEN).toBe(5.2);
+  });
+
+  it('freezes cleanly with zero accel and static tension at mechanical end-stops across modes', () => {
+    // Classic Atwood hitting +CLASSIC_MAX_TRAVEL (m2 > m1)
+    const classicP: DynamicsBenchParams = {
+      ...DEFAULT_DYNAMICS_BENCH_PARAMS,
+      mode: 'classic-atwood',
+      m1: 2.0,
+      m2: 5.0,
+      gravity: 9.81,
+    };
+    let sClassic = createInitialDynamicsBenchState();
+    for (let i = 0; i < 600; i++) sClassic = stepDynamicsBench(sClassic, classicP, 1 / 240);
+    expect(sClassic.s).toBeCloseTo(CLASSIC_MAX_TRAVEL, 6);
+    expect(sClassic.v).toBe(0);
+    const tFrozen = sClassic.t;
+    sClassic = stepDynamicsBench(sClassic, classicP, 1 / 240);
+    expect(sClassic.t).toBe(tFrozen);
+    const dClassic = computeDynamicsBenchDerived(sClassic, classicP);
+    expect(dClassic.accel).toBe(0);
+    expect(dClassic.isStaticHeld).toBe(true);
+    expect(dClassic.tension).toBeCloseTo(classicP.m1 * classicP.gravity, 4);
+
+    // Reversing mass imbalance frees it from the end-stop cleanly
+    const reversedP = { ...classicP, m1: 5.0, m2: 2.0 };
+    const sResumed = stepDynamicsBench(sClassic, reversedP, 1 / 240);
+    expect(sResumed.v).toBeLessThan(0);
+
+    // Modified Atwood hitting ATWOOD_MAX_TRAVEL
+    const atwoodP: DynamicsBenchParams = {
+      ...DEFAULT_DYNAMICS_BENCH_PARAMS,
+      mode: 'atwood',
+      m1: 2.0,
+      m2: 4.0,
+      gravity: 9.81,
+    };
+    let sAtwood = createInitialDynamicsBenchState();
+    for (let i = 0; i < 600; i++) sAtwood = stepDynamicsBench(sAtwood, atwoodP, 1 / 240);
+    expect(sAtwood.s).toBeCloseTo(ATWOOD_MAX_TRAVEL, 6);
+    expect(sAtwood.v).toBe(0);
+    const dAtwood = computeDynamicsBenchDerived(sAtwood, atwoodP);
+    expect(dAtwood.accel).toBe(0);
+    expect(dAtwood.tension).toBeCloseTo(atwoodP.m2 * atwoodP.gravity, 4);
   });
 });

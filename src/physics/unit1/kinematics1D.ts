@@ -59,14 +59,27 @@ export function createInitialKinematics1DState(params: Kinematics1DParams): Kine
   };
 }
 
-function computeAccel(vel: number, params: Kinematics1DParams): number {
+function computeAccel(vel: number, params: Kinematics1DParams, fixedFricSign?: number): number {
   const drag = params.dragEnabled ? -(params.dragCoeff / params.mass) * vel * Math.abs(vel) : 0;
   if (params.mode === 'free-fall') {
     return -params.gravity + drag;
   }
-  const vSign = Math.abs(vel) > 1e-4 ? Math.sign(vel) : 0;
-  const fric = params.frictionEnabled && vSign !== 0 ? -vSign * params.muR * params.gravity : 0;
-  return params.ax + drag + fric;
+  if (params.frictionEnabled) {
+    const fMax = params.muR * params.gravity;
+    if (fixedFricSign !== undefined) {
+      if (fixedFricSign === 0) {
+        if (Math.abs(params.ax) <= fMax) return 0;
+        return params.ax - Math.sign(params.ax) * fMax;
+      }
+      return params.ax + drag - fixedFricSign * fMax;
+    }
+    if (Math.abs(vel) <= 1e-4) {
+      if (Math.abs(params.ax) <= fMax) return 0;
+      return params.ax - Math.sign(params.ax) * fMax;
+    }
+    return params.ax + drag - Math.sign(vel) * fMax;
+  }
+  return params.ax + drag;
 }
 
 export function computeKinematics1DDerived(
@@ -111,10 +124,17 @@ export function stepKinematics1D(
 ): Kinematics1DState {
   if (state.landed) return state;
 
+  const fixedFricSign =
+    params.mode === 'cart-track' && params.frictionEnabled
+      ? Math.abs(state.vel) > 1e-4
+        ? Math.sign(state.vel)
+        : 0
+      : undefined;
+
   const [posNext, velNext, distNext] = rk4Step(
     [state.pos, state.vel, state.distanceTraveled],
     dt,
-    ([, v]) => [v, computeAccel(v, params), Math.abs(v)],
+    ([, v]) => [v, computeAccel(v, params, fixedFricSign), Math.abs(v)],
   );
 
   if (params.mode === 'free-fall' && posNext <= 0) {
@@ -128,13 +148,31 @@ export function stepKinematics1D(
   }
 
   if (params.mode === 'cart-track') {
-    const clamped = clamp(posNext, CART_TRACK_MIN, CART_TRACK_MAX);
-    const hitEnd = clamped !== posNext;
+    let posTarget = posNext;
+    let velFinal = velNext;
+    let distFinal = distNext;
+    if (params.frictionEnabled) {
+      const staticHeld = Math.abs(params.ax) <= params.muR * params.gravity;
+      const crossedZero =
+        Math.abs(state.vel) > 1e-4 && Math.sign(velFinal) !== Math.sign(state.vel);
+      if (staticHeld && (crossedZero || Math.abs(velFinal) <= 1e-4)) {
+        if (crossedZero) {
+          const a0 = computeAccel(state.vel, params, fixedFricSign);
+          const dtStop = Math.abs(a0) > 1e-6 ? clamp(-state.vel / a0, 0, dt) : 0;
+          const dxStop = state.vel * dtStop + 0.5 * a0 * dtStop * dtStop;
+          posTarget = state.pos + dxStop;
+          distFinal = state.distanceTraveled + Math.abs(dxStop);
+        }
+        velFinal = 0;
+      }
+    }
+    const clamped = clamp(posTarget, CART_TRACK_MIN, CART_TRACK_MAX);
+    const hitEnd = clamped !== posTarget;
     return {
       t: state.t + dt,
       pos: clamped,
-      vel: hitEnd ? 0 : velNext,
-      distanceTraveled: distNext,
+      vel: hitEnd ? 0 : velFinal,
+      distanceTraveled: distFinal,
       landed: hitEnd,
     };
   }

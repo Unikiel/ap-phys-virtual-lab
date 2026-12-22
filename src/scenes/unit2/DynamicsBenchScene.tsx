@@ -9,6 +9,7 @@ import {
   CLASSIC_PULLEY_R,
   CLASSIC_PULLEY_X,
   CLASSIC_PULLEY_Y,
+  INCLINE_RAMP_LEN,
   type DynamicsBenchDerived,
   type DynamicsBenchParams,
   type DynamicsBenchState,
@@ -100,7 +101,8 @@ export function DynamicsBenchScene({
   // Dynamic analytical helical spring along incline for incline-spring mode
   const inclineSpringGeo = useMemo(() => {
     if (params.mode !== 'incline-spring') return null;
-    const len = Math.max(0.35, 1.15 + state.s);
+    // Block center sits at local x = 1.4 + state.s; spring starts at local x = 0.08
+    const len = Math.max(0.24, 1.4 + state.s - s1 * 0.5 - 0.08);
     return createSmoothHelixGeometry({
       startX: 0,
       endX: len,
@@ -111,7 +113,7 @@ export function DynamicsBenchScene({
       coils: 9,
       taperEnds: true,
     });
-  }, [params.mode, state.s]);
+  }, [params.mode, state.s, s1]);
 
   if (params.mode === 'classic-atwood') {
     const x1 = derived.x1World;
@@ -511,14 +513,15 @@ export function DynamicsBenchScene({
   }
 
   // Spring-Loaded Incline Mode
-  const rampLen = 5.2;
+  const rampLen = INCLINE_RAMP_LEN;
   const topX = 0.6;
-  const topY = 0.35 + rampLen * Math.sin(theta);
+  const topY = 0.35 + INCLINE_RAMP_LEN * Math.sin(theta);
   const midX = topX + (rampLen / 2) * Math.cos(theta);
   const midY = topY - (rampLen / 2) * Math.sin(theta);
-  const blockSide = 0.34 + Math.cbrt(params.m1) * 0.09;
-  const bx = derived.x1World + Math.sin(theta) * (blockSide * 0.5 + 0.08);
-  const by = derived.y1World + Math.cos(theta) * (blockSide * 0.5 + 0.08);
+  const blockSide = s1;
+  const blockNormalOffset = blockSide * 0.5 + 0.07;
+  const bx = derived.x1World + Math.sin(theta) * blockNormalOffset;
+  const by = derived.y1World + Math.cos(theta) * blockNormalOffset;
   const cosT = Math.cos(theta);
   const sinT = Math.sin(theta);
 
@@ -542,7 +545,7 @@ export function DynamicsBenchScene({
           <meshStandardMaterial map={oakTex.map} roughness={0.6} color="#C89362" />
         </mesh>
         {inclineSpringGeo && (
-          <mesh position={[0.08, 0.28, 0]} geometry={inclineSpringGeo} castShadow>
+          <mesh position={[0.08, blockNormalOffset, 0]} geometry={inclineSpringGeo} castShadow>
             <meshStandardMaterial color="#F1F5F9" metalness={0.85} roughness={0.22} />
           </mesh>
         )}

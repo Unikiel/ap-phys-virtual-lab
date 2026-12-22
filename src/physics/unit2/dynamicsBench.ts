@@ -51,6 +51,10 @@ export const CLASSIC_PULLEY_R = 0.36;
 export const CLASSIC_MID_Y = 2.25;
 export const CLASSIC_MAX_TRAVEL = 1.25;
 
+export const INCLINE_RAMP_LEN = 5.2;
+export const INCLINE_MIN_S = -0.8;
+export const INCLINE_MAX_S = 2.8;
+
 export const DEFAULT_DYNAMICS_BENCH_PARAMS: DynamicsBenchParams = {
   mode: 'classic-atwood',
   m1: 2.0,
@@ -153,11 +157,73 @@ function evaluateForces(s: number, v: number, p: DynamicsBenchParams) {
   };
 }
 
+function applyEndStopForces(
+  s: number,
+  v: number,
+  p: DynamicsBenchParams,
+  f: ReturnType<typeof evaluateForces>,
+) {
+  if (p.mode === 'classic-atwood') {
+    const atUpperStop =
+      s >= CLASSIC_MAX_TRAVEL - 1e-9 && (v > 0 || (Math.abs(v) <= 1e-6 && f.accel > 0));
+    const atLowerStop =
+      s <= -CLASSIC_MAX_TRAVEL + 1e-9 && (v < 0 || (Math.abs(v) <= 1e-6 && f.accel < 0));
+    if (atUpperStop || atLowerStop) {
+      return {
+        ...f,
+        accel: 0,
+        // Mass resting on the floor is supported by normal force; the suspended mass sets static tension
+        tension: atUpperStop ? p.m1 * p.gravity : p.m2 * p.gravity,
+        fNet1: 0,
+        isStaticHeld: true,
+        atStop: true as const,
+        stopS: atUpperStop ? CLASSIC_MAX_TRAVEL : -CLASSIC_MAX_TRAVEL,
+      };
+    }
+  } else if (p.mode === 'atwood') {
+    const atMaxStop =
+      s >= ATWOOD_MAX_TRAVEL - 1e-9 && (v > 0 || (Math.abs(v) <= 1e-6 && f.accel > 0));
+    const atMinStop = s <= 1e-9 && (v < 0 || (Math.abs(v) <= 1e-6 && f.accel < 0));
+    if (atMaxStop || atMinStop) {
+      return {
+        ...f,
+        accel: 0,
+        tension: p.m2 * p.gravity,
+        fNet1: 0,
+        isStaticHeld: true,
+        atStop: true as const,
+        stopS: atMaxStop ? ATWOOD_MAX_TRAVEL : 0,
+      };
+    }
+  } else {
+    const atUpperStop =
+      s >= INCLINE_MAX_S - 1e-9 && (v > 0 || (Math.abs(v) <= 1e-6 && f.accel > 0));
+    const atLowerStop =
+      s <= INCLINE_MIN_S + 1e-9 && (v < 0 || (Math.abs(v) <= 1e-6 && f.accel < 0));
+    if (atUpperStop || atLowerStop) {
+      return {
+        ...f,
+        accel: 0,
+        fNet1: 0,
+        isStaticHeld: true,
+        atStop: true as const,
+        stopS: atUpperStop ? INCLINE_MAX_S : INCLINE_MIN_S,
+      };
+    }
+  }
+  return { ...f, atStop: false as const, stopS: s };
+}
+
 export function computeDynamicsBenchDerived(
   state: DynamicsBenchState,
   params: DynamicsBenchParams,
 ): DynamicsBenchDerived {
-  const f = evaluateForces(state.s, state.v, params);
+  const { atStop: _atStop, stopS: _stopS, ...f } = applyEndStopForces(
+    state.s,
+    state.v,
+    params,
+    evaluateForces(state.s, state.v, params),
+  );
   const theta = (params.inclineDeg * Math.PI) / 180;
   const muK = Math.min(params.muK, params.muS);
 
@@ -223,7 +289,7 @@ export function computeDynamicsBenchDerived(
 
   const distFromTop = 1.4 + state.s;
   const topX = 0.6;
-  const topY = 0.35 + 4.8 * Math.sin(theta);
+  const topY = 0.35 + INCLINE_RAMP_LEN * Math.sin(theta);
   const x1World = topX + distFromTop * Math.cos(theta);
   const y1World = topY - distFromTop * Math.sin(theta);
   return {
@@ -244,24 +310,14 @@ export function stepDynamicsBench(
   params: DynamicsBenchParams,
   dt: number,
 ): DynamicsBenchState {
-  if (params.mode === 'classic-atwood') {
-    if (
-      (state.s >= CLASSIC_MAX_TRAVEL && state.v > 0) ||
-      (state.s <= -CLASSIC_MAX_TRAVEL && state.v < 0)
-    ) {
-      return state;
-    }
-    const [sNext, vNext] = rk4Step([state.s, state.v], dt, ([s, v]) => {
-      const { accel } = evaluateForces(s, v, params);
-      return [v, accel];
-    });
-    const clampedS = clamp(sNext, -CLASSIC_MAX_TRAVEL, CLASSIC_MAX_TRAVEL);
-    const hitStop = Math.abs(clampedS) >= CLASSIC_MAX_TRAVEL;
-    return { t: state.t + dt, s: clampedS, v: hitStop ? 0 : vNext };
-  }
-
-  if (params.mode === 'atwood' && state.s >= ATWOOD_MAX_TRAVEL && state.v > 0) {
-    return state;
+  const stopCheck = applyEndStopForces(
+    state.s,
+    state.v,
+    params,
+    evaluateForces(state.s, state.v, params),
+  );
+  if (stopCheck.atStop) {
+    return { t: state.t, s: stopCheck.stopS, v: 0 };
   }
 
   const [sNext, vNext] = rk4Step([state.s, state.v], dt, ([s, v]) => {
@@ -269,12 +325,23 @@ export function stepDynamicsBench(
     return [v, accel];
   });
 
-  if (params.mode === 'atwood') {
-    const clampedS = clamp(sNext, 0, ATWOOD_MAX_TRAVEL);
-    const stopped = clampedS >= ATWOOD_MAX_TRAVEL;
-    return { t: state.t + dt, s: clampedS, v: stopped ? 0 : vNext };
+  if (params.mode === 'classic-atwood') {
+    const clampedS = clamp(sNext, -CLASSIC_MAX_TRAVEL, CLASSIC_MAX_TRAVEL);
+    const hitStop =
+      (clampedS >= CLASSIC_MAX_TRAVEL && vNext >= 0) ||
+      (clampedS <= -CLASSIC_MAX_TRAVEL && vNext <= 0);
+    return { t: state.t + dt, s: clampedS, v: hitStop ? 0 : vNext };
   }
 
-  const clampedS = clamp(sNext, -0.8, 2.8);
-  return { t: state.t + dt, s: clampedS, v: vNext };
+  if (params.mode === 'atwood') {
+    const clampedS = clamp(sNext, 0, ATWOOD_MAX_TRAVEL);
+    const hitStop =
+      (clampedS >= ATWOOD_MAX_TRAVEL && vNext >= 0) || (clampedS <= 0 && vNext <= 0);
+    return { t: state.t + dt, s: clampedS, v: hitStop ? 0 : vNext };
+  }
+
+  const clampedS = clamp(sNext, INCLINE_MIN_S, INCLINE_MAX_S);
+  const hitStop =
+    (clampedS >= INCLINE_MAX_S && vNext >= 0) || (clampedS <= INCLINE_MIN_S && vNext <= 0);
+  return { t: state.t + dt, s: clampedS, v: hitStop ? 0 : vNext };
 }

@@ -192,6 +192,32 @@ export function Unit3PowerHoistLab({ onSwitchLab }: { onSwitchLab: (labId: strin
     [simState.wApplied, simState.eThermal, derived.kEnergy, derived.uGrav],
   );
 
+  const workChartMaxScale = useMemo(() => {
+    const forceAngleRad =
+      params.mode === 'power-winch' ? 0 : (params.forceAngleDeg * Math.PI) / 180;
+    const fPar0 = params.appliedForce * Math.cos(forceAngleRad);
+    const avgFactor = params.mode === 'variable-force' ? 0.6 : 1.0;
+    const fullTrackWork = avgFactor * fPar0 * HOIST_TRACK_LENGTH;
+    return (
+      Math.max(
+        20,
+        fullTrackWork,
+        simState.wApplied,
+        derived.kEnergy,
+        derived.uGrav,
+        simState.eThermal,
+      ) * 1.05
+    );
+  }, [
+    params.mode,
+    params.appliedForce,
+    params.forceAngleDeg,
+    simState.wApplied,
+    derived.kEnergy,
+    derived.uGrav,
+    simState.eThermal,
+  ]);
+
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[var(--bg-canvas)] lg:h-[calc(100dvh-3.5rem)] lg:flex-row lg:overflow-hidden">
       {/* Left 3D Viewport */}
@@ -238,7 +264,7 @@ export function Unit3PowerHoistLab({ onSwitchLab }: { onSwitchLab: (labId: strin
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-300">
+          <div className="flex min-h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-300">
             <ShieldCheck className="h-3.5 w-3.5" />
             <span className="flex items-center gap-1">
               <MathFormula latex="\Delta K \text{ vs } \sum W" /> Drift:{' '}
@@ -268,7 +294,7 @@ export function Unit3PowerHoistLab({ onSwitchLab }: { onSwitchLab: (labId: strin
             </Canvas>
 
             {/* Compact LaTeX Telemetry HUD */}
-            <div className="pointer-events-none absolute left-2.5 right-2.5 top-2.5 flex max-w-[calc(100%-1.25rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-2.5 py-1.5 text-[11px] backdrop-blur-md sm:left-3 sm:right-auto sm:top-3 sm:gap-x-4 sm:px-3 sm:text-xs">
+            <div className="pointer-events-none absolute left-2.5 right-2.5 top-2.5 flex max-w-[calc(100%-1.25rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-2.5 py-1.5 text-[11px] backdrop-blur-md sm:left-3 sm:right-auto sm:top-3 sm:max-w-[calc(100%-1.5rem)] sm:gap-x-4 sm:px-3 sm:text-xs [&>*]:min-h-5 [&>*]:whitespace-nowrap">
               <span className="flex items-center gap-1">
                 <MathFormula latex="d =" className="text-[var(--text-muted)]" />
                 <span className="font-mono-num font-semibold text-[var(--text-primary)]">
@@ -424,7 +450,11 @@ export function Unit3PowerHoistLab({ onSwitchLab }: { onSwitchLab: (labId: strin
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
           {activeTab === 'controls' && (
             <>
-              <EnergyBarChart title="Work Input vs. Energy Transfer" bars={workBars} />
+              <EnergyBarChart
+                title="Work Input vs. Energy Transfer"
+                bars={workBars}
+                maxScale={workChartMaxScale}
+              />
 
               <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
                 <div className="flex items-center justify-between">

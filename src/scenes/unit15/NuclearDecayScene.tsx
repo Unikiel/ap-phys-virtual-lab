@@ -76,8 +76,8 @@ export function NuclearDecayScene({
             </>
           ) : (
             <>
-              {/* Helium-4 (Alpha) recoiling left-up */}
-              <group position={[-post * 1.45, centerY + post * 0.45, 0]}>
+              {/* Helium-4 (Alpha, 4 u) recoiling opposite to neutron with exact 1:4 CM speed ratio */}
+              <group position={[-post * 0.65, centerY + post * 0.16, 0]}>
                 {[
                   [-0.09, 0.08, '#FB7185'],
                   [0.09, -0.08, '#FB7185'],
@@ -90,8 +90,8 @@ export function NuclearDecayScene({
                   </mesh>
                 ))}
               </group>
-              {/* High-Energy Neutron recoiling fast right-down */}
-              <mesh position={[post * 2.35, centerY - post * 0.55, 0]} castShadow>
+              {/* High-Energy Neutron (1 u) recoiling 4x faster in opposite direction (p_He + p_n = 0) */}
+              <mesh position={[post * 2.6, centerY - post * 0.64, 0]} castShadow>
                 <sphereGeometry args={[0.13, 20, 20]} />
                 <meshStandardMaterial color="#34D399" emissive="#10B981" emissiveIntensity={1.1} />
               </mesh>
@@ -112,21 +112,21 @@ export function NuclearDecayScene({
           </>
         ) : (
           <>
-            {/* Barium-141 Daughter Fragment */}
-            <mesh position={[post * 1.55, centerY + post * 0.72, 0]} castShadow>
+            {/* Barium-141 Daughter Fragment (141 v_Ba + 92 v_Kr ≈ 0) */}
+            <mesh position={[-post * 1.044, centerY + post * 0.437, 0]} castShadow>
               <sphereGeometry args={[0.31, 28, 28]} />
               <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={0.5} />
             </mesh>
-            {/* Krypton-92 Daughter Fragment */}
-            <mesh position={[post * 1.72, centerY - post * 0.68, 0]} castShadow>
+            {/* Krypton-92 Daughter Fragment (opposite recoil, ~1.53x faster than Ba-141) */}
+            <mesh position={[post * 1.6, centerY - post * 0.67, 0]} castShadow>
               <sphereGeometry args={[0.26, 28, 28]} />
               <meshStandardMaterial color="#A78BFA" emissive="#7C3AED" emissiveIntensity={0.5} />
             </mesh>
-            {/* 3 Prompt Fission Neutrons */}
+            {/* 3 Prompt Fission Neutrons distributed isotropically at 120° (zero net momentum) */}
             {[
-              [2.2, 0.25, 0.35],
-              [2.35, -0.1, -0.3],
-              [1.95, 0.05, 0.65],
+              [0, 1.8, 0],
+              [1.559, -0.9, 0],
+              [-1.559, -0.9, 0],
             ].map(([vx, vy, vz], idx) => (
               <mesh key={idx} position={[post * vx, centerY + post * vy, post * vz]}>
                 <sphereGeometry args={[0.11, 16, 16]} />

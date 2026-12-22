@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { MathFormula } from './MathFormula';
 
 interface ParamControlProps {
@@ -27,9 +28,27 @@ export function ParamControl({
   cedTag,
   onChange,
 }: ParamControlProps) {
-  const handleNumeric = (raw: string) => {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+
+  const formattedValue = String(Number(value.toFixed(2)));
+
+  const handleNumericChange = (raw: string) => {
+    setDraft(raw);
+    if (raw.trim() === '' || raw === '-' || raw === '.' || raw === '-.') return;
     const parsed = Number(raw);
-    if (Number.isNaN(parsed)) return;
+    if (!Number.isFinite(parsed)) return;
+    if (parsed >= min && parsed <= max) {
+      onChange(parsed);
+    }
+  };
+
+  const commitDraft = () => {
+    setEditing(false);
+    const trimmed = draft.trim();
+    if (trimmed === '') return;
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) return;
     onChange(Math.max(min, Math.min(max, parsed)));
   };
 
@@ -56,11 +75,25 @@ export function ParamControl({
           <input
             type="number"
             aria-label={`${label} numeric input`}
-            value={Number(value.toFixed(2))}
+            value={editing ? draft : formattedValue}
             min={min}
             max={max}
             step={step}
-            onChange={(e) => handleNumeric(e.target.value)}
+            onFocus={() => {
+              setEditing(true);
+              setDraft(formattedValue);
+            }}
+            onChange={(e) => handleNumericChange(e.target.value)}
+            onBlur={commitDraft}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                commitDraft();
+                (e.target as HTMLInputElement).blur();
+              } else if (e.key === 'Escape') {
+                setEditing(false);
+                (e.target as HTMLInputElement).blur();
+              }
+            }}
             className="font-mono-num w-16 rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-right text-xs text-[var(--text-primary)]"
           />
           <span className="w-11 shrink-0 text-[11px] font-medium text-[var(--text-secondary)]">

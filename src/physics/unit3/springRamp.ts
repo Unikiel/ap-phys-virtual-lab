@@ -130,7 +130,7 @@ export function createInitialSpringRampState(params: SpringRampParams): SpringRa
     v = 0;
   } else if (params.mode === 'potential-well') {
     q = -3.1;
-    v = params.initialSpeed * 0.35;
+    v = params.initialSpeed;
   } else {
     q = GRAVITY_LAUNCH_R;
     v = params.initialSpeed;
@@ -361,12 +361,13 @@ export function stepSpringRamp(
 
   if (params.mode === 'potential-well') {
     const [xNext, vsNext, eThNext] = rk4Step([state.q, state.v, state.eThermal], dt, ([x, vs]) => {
-      const { dyDx } = evaluatePotentialWell(x);
+      const { dyDx, d2yDx2 } = evaluatePotentialWell(x);
       const invHyp = 1 / Math.sqrt(1 + dyDx * dyDx);
       const sinA = dyDx * invHyp;
       const cosA = invHyp;
+      const kappa = d2yDx2 * invHyp * invHyp * invHyp;
       const fGrav = -mass * gravity * sinA;
-      const fN = mass * gravity * cosA;
+      const fN = Math.abs(mass * gravity * cosA + mass * kappa * vs * vs);
       const vSign = Math.abs(vs) > 1e-4 ? Math.sign(vs) : 0;
       const fFric = frictionEnabled && vSign !== 0 ? -vSign * muK * fN : 0;
       const fDrag = dragEnabled ? -dragCoeff * vs * Math.abs(vs) : 0;
@@ -375,19 +376,37 @@ export function stepSpringRamp(
       return [vs * cosA, fNet / mass, pDiss];
     });
 
-    const xClamped = clamp(xNext, -3.55, 3.55);
+    let xClamped = clamp(xNext, -3.55, 3.55);
+    let vsFinal = vsNext;
+    if ((xNext >= 3.55 && vsNext > 0) || (xNext <= -3.55 && vsNext < 0)) {
+      xClamped = xNext >= 3.55 ? 3.55 : -3.55;
+      if (!frictionEnabled && !dragEnabled) {
+        // Elastic reflection preserving exact conservative mechanical energy at ±3.55 m
+        const yWall = evaluatePotentialWell(xClamped).y;
+        const kWall = Math.max(0, state.eInitial - mass * gravity * yWall);
+        const speedWall = Math.sqrt((2 * kWall) / mass);
+        vsFinal = xClamped > 0 ? -speedWall : speedWall;
+      } else {
+        vsFinal = -vsNext;
+      }
+    }
+
     const yNow = evaluatePotentialWell(xClamped).y;
     return {
       t: state.t + dt,
       q: xClamped,
-      v: vsNext,
+      v: vsFinal,
       eThermal: eThNext,
       eInitial: state.eInitial,
       peakY: Math.max(state.peakY, yNow),
     };
   }
 
-  // Gravity Well mode
+  // Gravity Well mode: freeze cleanly once escaping probe reaches outer boundary r = 28.0 m
+  if (state.q >= 28.0 && state.v >= 0) {
+    return state;
+  }
+
   const [rNext, vrNext, eThNext] = rk4Step([state.q, state.v, state.eThermal], dt, ([r, vr]) => {
     const rSafe = Math.max(PLANET_RADIUS, r);
     const fGrav = -(GRAVITY_GM * mass) / (rSafe * rSafe);
@@ -395,6 +414,21 @@ export function stepSpringRamp(
     const pDiss = Math.abs(fDrag * vr);
     return [vr, (fGrav + fDrag) / mass, pDiss];
   });
+
+  // Freeze escaping probes cleanly at r = 28.0 m without losing kinetic energy or falling back
+  if (rNext >= 28.0 && vrNext >= 0) {
+    const frac = clamp((28.0 - state.q) / Math.max(rNext - state.q, 1e-9), 0, 1);
+    const vAtBoundary = state.v + (vrNext - state.v) * frac;
+    const eThAtBoundary = state.eThermal + (eThNext - state.eThermal) * frac;
+    return {
+      t: state.t + dt * frac,
+      q: 28.0,
+      v: vAtBoundary,
+      eThermal: eThAtBoundary,
+      eInitial: state.eInitial,
+      peakY: Math.max(state.peakY, 28.0),
+    };
+  }
 
   // Elastic rebound off planet surface in idealized mode; damped capture when drag is enabled
   let rFinal = Math.min(rNext, 28.0);

@@ -220,6 +220,7 @@ export function Unit12FaradayLab({ onSwitchLab }: { onSwitchLab: (labId: string)
           {!params.constantSpeed ? (
             <EnergyBarChart
               title="Lenz Magnetic Braking Energy Partition"
+              maxScale={Math.max(10, simState.initialKJ * 1.05)}
               bars={[
                 { label: 'K_bar', latex: 'K_{\\text{bar}}', value: derived.kineticEnergyJ, color: '#38BDF8' },
                 { label: 'E_heat', latex: 'E_{\\text{heat}}', value: simState.heatJ, color: '#F59E0B' },
@@ -230,6 +231,11 @@ export function Unit12FaradayLab({ onSwitchLab }: { onSwitchLab: (labId: string)
             <EnergyBarChart
               title="Power Balance: Mechanical Input vs. Joule Heat"
               unitLabel="Watts (W)"
+              maxScale={Math.max(
+                10,
+                ((params.magneticB * params.railWidthM * 4.5) ** 2) /
+                  Math.max(params.resistanceOhm, 1),
+              )}
               bars={[
                 { label: 'P_mech', latex: 'P_{\\text{mech}}', value: derived.powerMechW, color: '#34D399' },
                 { label: 'P_elec', latex: 'P_{\\text{elec}}', value: derived.powerElecW, color: '#F59E0B' },
@@ -398,7 +404,7 @@ export function Unit12FaradayLab({ onSwitchLab }: { onSwitchLab: (labId: string)
               Faraday’s Law &amp; Motional EMF [12.4.A, 12.4.B]
             </div>
             <MathFormula
-              latex="\Phi_B = \vec{B}\cdot\vec{A} = B\ell x, \quad \mathcal{E} = -\frac{\Delta \Phi_B}{\Delta t} = B\ell v"
+              latex="\Phi_B = \vec{B}\cdot\vec{A} = B\ell x, \quad |\mathcal{E}| = \left|-\frac{\Delta \Phi_B}{\Delta t}\right| = B\ell v"
               displayMode
             />
           </div>

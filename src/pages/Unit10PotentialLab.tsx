@@ -94,7 +94,7 @@ export function Unit10PotentialLab({ onSwitchLab }: { onSwitchLab: (labId: strin
         const d = computePotentialDerived(curr, p);
         setSamples((prev) => [
           ...prev.slice(-299),
-          { t: curr.t, v: d.potentialV, k: d.kEnergy, u: d.uEnergy },
+          { t: curr.t, v: d.potentialKV, k: d.kEnergyMJ, u: d.uEnergyMJ },
         ]);
       }
       rafId = requestAnimationFrame(tick);
@@ -153,19 +153,19 @@ export function Unit10PotentialLab({ onSwitchLab }: { onSwitchLab: (labId: strin
           <span className="flex items-center gap-1">
             <MathFormula latex="V =" className="text-[var(--text-muted)]" />
             <span className="font-mono-num font-semibold text-amber-300">
-              {derived.potentialV.toFixed(2)} V
+              {derived.potentialKV.toFixed(2)} kV
             </span>
           </span>
           <span className="flex items-center gap-1">
             <MathFormula latex="K =" className="text-[var(--text-muted)]" />
             <span className="font-mono-num font-semibold text-cyan-400">
-              {derived.kEnergy.toFixed(2)} J
+              {derived.kEnergyMJ.toFixed(2)} mJ
             </span>
           </span>
           <span className="flex items-center gap-1">
             <MathFormula latex="U_E =" className="text-[var(--text-muted)]" />
             <span className="font-mono-num font-semibold text-purple-300">
-              {derived.uEnergy.toFixed(2)} J
+              {derived.uEnergyMJ.toFixed(2)} mJ
             </span>
           </span>
         </>
@@ -184,11 +184,13 @@ export function Unit10PotentialLab({ onSwitchLab }: { onSwitchLab: (labId: strin
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
             <EnergyBarChart
               title="Electric Energy Conservation (LOL)"
+              unitLabel="mJ"
+              signed
               scaleResetKey={`${params.q1MicroC}-${params.q2MicroC}-${params.testChargeMicroC}-${params.startX}-${params.startZ}`}
               bars={[
-                { label: 'K', latex: 'K', value: derived.kEnergy, color: '#38BDF8' },
-                { label: 'UE', latex: 'U_E', value: derived.uEnergy, color: '#C084FC' },
-                { label: 'Etot', latex: 'E_{\\text{tot}}', value: derived.eTotal, color: '#E2E8F0' },
+                { label: 'K', latex: 'K', value: derived.kEnergyMJ, color: '#38BDF8' },
+                { label: 'UE', latex: 'U_E', value: derived.uEnergyMJ, color: '#C084FC' },
+                { label: 'Etot', latex: 'E_{\\text{tot}}', value: derived.eTotalMJ, color: '#E2E8F0' },
               ]}
             />
           </div>
@@ -271,20 +273,20 @@ export function Unit10PotentialLab({ onSwitchLab }: { onSwitchLab: (labId: strin
         <LiveCanvasGraph
           title="Kinetic & Electric Potential Energy vs. Time"
           xLabel="Time t (s)"
-          yLabel="Energy (J)"
+          yLabel="Energy (mJ)"
           traces={[
             {
               label: 'K',
               latex: 'K(t)',
               color: '#38BDF8',
-              unit: 'J',
+              unit: 'mJ',
               values: samples.map((s) => ({ x: s.t, y: s.k })),
             },
             {
               label: 'U_E',
               latex: 'U_E(t)',
               color: '#C084FC',
-              unit: 'J',
+              unit: 'mJ',
               values: samples.map((s) => ({ x: s.t, y: s.u })),
             },
           ]}
@@ -298,13 +300,16 @@ export function Unit10PotentialLab({ onSwitchLab }: { onSwitchLab: (labId: strin
             </div>
             <MathFormula
               displayMode
-              latex={`V = \\frac{1}{4\\pi\\varepsilon_0}\\sum \\frac{q_i}{r_i} = ${derived.potentialV.toFixed(2)}\\text{ V}`}
+              latex={`V = \\frac{1}{4\\pi\\varepsilon_0}\\sum \\frac{q_i}{r_i} = ${derived.potentialKV.toFixed(2)}\\text{ kV}`}
             />
             <MathFormula
               displayMode
-              latex={`U_E = q_0 V = (${params.testChargeMicroC.toFixed(1)})(${derived.potentialV.toFixed(2)}) = ${derived.uEnergy.toFixed(2)}\\text{ J}`}
+              latex={`U_E = q_0 V = (${params.testChargeMicroC.toFixed(1)}\\,\\mu\\text{C})(${derived.potentialKV.toFixed(2)}\\text{ kV}) = ${derived.uEnergyMJ.toFixed(2)}\\text{ mJ}`}
             />
-            <MathFormula displayMode latex={`|\\vec{E}| = \\left|\\frac{\\Delta V}{\\Delta r}\\right| = ${derived.eMag.toFixed(2)}\\text{ V/m}`} />
+            <MathFormula
+              displayMode
+              latex={`|\\vec{E}| = \\left|\\frac{\\Delta V}{\\Delta r}\\right| = ${derived.eMagKNC.toFixed(2)}\\text{ kN/C}`}
+            />
           </div>
         </div>
       }

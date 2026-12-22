@@ -1,4 +1,6 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 import { Line } from '@react-three/drei';
 import type {
   BohrBlackbodyDerived,
@@ -31,6 +33,54 @@ export function BohrBlackbodyScene({
 }: BohrBlackbodySceneProps) {
   const activeN = jumpProgress < 0.45 ? params.nInitial : params.nFinal;
   const activeRadius = ORBIT_RADII[activeN] ?? 1.38;
+
+  // Incremental Coulomb/Keplerian orbital angle integration (omega ∝ r^(-1.5)) so orbital jumps never spin backwards
+  const rStart = ORBIT_RADII[params.nInitial] ?? 1.38;
+  const rEnd = ORBIT_RADII[params.nFinal] ?? 0.95;
+  const transitionFrac =
+    jumpProgress < 0.35 ? 0 : jumpProgress < 0.55 ? (jumpProgress - 0.35) / 0.2 : 1;
+  const smoothT = transitionFrac * transitionFrac * (3 - 2 * transitionFrac);
+  const electronR = rStart + (rEnd - rStart) * smoothT;
+
+  const angleRef = useRef(0);
+  const prevSimTimeRef = useRef(simTime);
+  const simTimeRef = useRef(simTime);
+  simTimeRef.current = simTime;
+  const electronRRef = useRef(electronR);
+  electronRRef.current = electronR;
+  const electronMeshRef = useRef<THREE.Mesh>(null);
+
+  useLayoutEffect(() => {
+    if (electronMeshRef.current) {
+      const r = electronRRef.current;
+      electronMeshRef.current.position.set(
+        r * Math.cos(angleRef.current),
+        1.15,
+        r * Math.sin(angleRef.current),
+      );
+    }
+  }, [params.mode]);
+
+  useFrame(() => {
+    const dt = simTimeRef.current - prevSimTimeRef.current;
+    if (dt < 0) {
+      angleRef.current = 0;
+      prevSimTimeRef.current = simTimeRef.current;
+    } else if (dt > 0) {
+      const r = Math.max(electronRRef.current, 0.4);
+      const omega = 2.6 * Math.pow(r, -1.5);
+      angleRef.current += Math.min(dt, 0.25) * omega;
+      prevSimTimeRef.current = simTimeRef.current;
+    }
+    if (electronMeshRef.current) {
+      const r = electronRRef.current;
+      electronMeshRef.current.position.set(
+        r * Math.cos(angleRef.current),
+        1.15,
+        r * Math.sin(angleRef.current),
+      );
+    }
+  });
 
   // All hooks unconditionally at top level — crisp unlit <Line> matter waves & photon waves!
   const deBrogliePts = useMemo(() => {
@@ -122,16 +172,6 @@ export function BohrBlackbodyScene({
   }
 
   // Mode 1: Hydrogen Bohr Atom & Quantized Photon Transition
-  const rStart = ORBIT_RADII[params.nInitial] ?? 1.38;
-  const rEnd = ORBIT_RADII[params.nFinal] ?? 0.95;
-  const transitionFrac =
-    jumpProgress < 0.35 ? 0 : jumpProgress < 0.55 ? (jumpProgress - 0.35) / 0.2 : 1;
-  const smoothT = transitionFrac * transitionFrac * (3 - 2 * transitionFrac);
-  const electronR = rStart + (rEnd - rStart) * smoothT;
-  const electronAngle = simTime * (2.6 / Math.sqrt(Math.max(electronR, 0.4)));
-  const ex = electronR * Math.cos(electronAngle);
-  const ez = electronR * Math.sin(electronAngle);
-
   const showPhoton = derived.isEmission ? jumpProgress >= 0.45 : jumpProgress <= 0.48;
   const photonDist = derived.isEmission
     ? electronR + (jumpProgress - 0.45) * 3.2
@@ -176,7 +216,7 @@ export function BohrBlackbodyScene({
       <Line points={deBrogliePts} color="#38BDF8" lineWidth={2.6} />
 
       {/* Orbiting Electron Sphere */}
-      <mesh position={[ex, 1.15, ez]} castShadow>
+      <mesh ref={electronMeshRef} castShadow>
         <sphereGeometry args={[0.095, 22, 22]} />
         <meshStandardMaterial
           color="#67E8F9"

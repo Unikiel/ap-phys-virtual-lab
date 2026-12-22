@@ -67,7 +67,7 @@ export function evaluateBeatDisplacement(
 ): number {
   const k1 = (2 * Math.PI * p.freq1Hz) / 4.5;
   const k2 = (2 * Math.PI * p.freq2Hz) / 4.5;
-  const w1 = 2 * Math.PI * p.freq1Hz * 0.28;
-  const w2 = 2 * Math.PI * p.freq2Hz * 0.28;
+  const w1 = 2 * Math.PI * p.freq1Hz;
+  const w2 = 2 * Math.PI * p.freq2Hz;
   return 0.24 * (Math.sin(k1 * xM - w1 * t) + Math.sin(k2 * xM - w2 * t));
 }

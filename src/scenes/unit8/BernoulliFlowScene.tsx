@@ -108,13 +108,13 @@ export function BernoulliFlowScene({
     };
   }, [jetTubeGeo]);
 
-  // Animated droplets along exact Torricelli parabola
+  // Animated droplets along exact Torricelli parabola at true real-time speed sqrt(2gh)
   const droplets = useMemo(() => {
     const list: [number, number, number][] = [];
     const count = 12;
+    const fallT = Math.max(0.05, derived.fallTime);
     for (let i = 0; i < count; i++) {
-      const frac = ((state.streamPhase * 1.4 + i / count) % 1 + 1) % 1;
-      const t = frac * derived.fallTime;
+      const t = (((state.streamPhase + (i / count) * fallT) % fallT) + fallT) % fallT;
       const x = spoutX + derived.effluxSpeed * t;
       const y = Math.max(0.04, spoutY - 0.5 * params.gravity * t * t);
       list.push([x, y, 0]);
@@ -125,10 +125,9 @@ export function BernoulliFlowScene({
   if (params.mode === 'venturi') {
     const rInlet = venturiRadiusAtX(-2.0, params);
     const rThroat = venturiRadiusAtX(0, params);
-    const maxColH = 2.15;
-    const hScale = 0.42; // visual scale (m tube per m water head)
-    const col1H = Math.min(maxColH, Math.max(0.06, derived.piezoH1 * hScale));
-    const col2H = Math.min(maxColH, Math.max(0.04, derived.piezoH2 * hScale));
+    const maxTopOffset = 2.45;
+    const maxHead = Math.max(3.5, derived.piezoH1 * 1.1, derived.piezoH2 * 1.1);
+    const hScale = maxTopOffset / maxHead; // dynamic visual scale so columns never saturate at high P1 / low rho
 
     // 3 streamline lanes * 8 particles = 24 crisp tracer beads
     const tracers: { key: string; pos: [number, number, number]; isFast: boolean }[] = [];
@@ -149,9 +148,9 @@ export function BernoulliFlowScene({
     }
 
     const piezoStations = [
-      { x: -2.0, r: rInlet, h: col1H },
-      { x: 0.0, r: rThroat, h: col2H },
-      { x: 2.0, r: rInlet, h: col1H },
+      { x: -2.0, r: rInlet, piezoH: derived.piezoH1 },
+      { x: 0.0, r: rThroat, piezoH: derived.piezoH2 },
+      { x: 2.0, r: rInlet, piezoH: derived.piezoH1 },
     ];
 
     return (
@@ -185,14 +184,18 @@ export function BernoulliFlowScene({
           </mesh>
         ))}
 
-        {/* 3 Vertical Piezometer Tubes with Live Pressure Fluid Columns */}
+        {/* 3 Vertical Piezometer Tubes with Live Pressure Fluid Columns (meniscus measured from shared PIPE_Y) */}
         {piezoStations.map((st, idx) => {
           const baseY = PIPE_Y + st.r;
+          const meniscusY =
+            PIPE_Y + Math.min(maxTopOffset, Math.max(st.r + 0.04, st.piezoH * hScale));
+          const fluidH = Math.max(0.04, meniscusY - baseY);
+          const standpipeH = Math.max(0.4, PIPE_Y + maxTopOffset + 0.16 - baseY);
           return (
             <group key={idx} position={[st.x, baseY, 0]}>
               {/* Outer Glass Standpipe */}
-              <mesh position={[0, maxColH / 2 + 0.1, 0]}>
-                <cylinderGeometry args={[0.085, 0.085, maxColH + 0.2, 20, 1, true]} />
+              <mesh position={[0, standpipeH / 2, 0]}>
+                <cylinderGeometry args={[0.085, 0.085, standpipeH, 20, 1, true]} />
                 <meshPhysicalMaterial
                   color="#E2E8F0"
                   transparent
@@ -202,8 +205,8 @@ export function BernoulliFlowScene({
                 />
               </mesh>
               {/* Live Static Pressure Fluid Column */}
-              <mesh position={[0, st.h / 2, 0]}>
-                <cylinderGeometry args={[0.068, 0.068, st.h, 20]} />
+              <mesh position={[0, fluidH / 2, 0]}>
+                <cylinderGeometry args={[0.068, 0.068, fluidH, 20]} />
                 <meshStandardMaterial
                   color={idx === 1 ? '#F59E0B' : '#0EA5E9'}
                   emissive={idx === 1 ? '#D97706' : '#0284C7'}

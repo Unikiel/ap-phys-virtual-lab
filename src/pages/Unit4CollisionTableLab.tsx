@@ -103,6 +103,10 @@ export function Unit4CollisionTableLab({ onSwitchLab }: { onSwitchLab: (labId: s
           ...prev.slice(-359),
           { t: curr.t, p1x: d.p1x, p2x: d.p2x, pTotX: d.pTotX, vCm: d.vxCm },
         ]);
+        if (curr.reachedEdge) {
+          setRunning(false);
+          return;
+        }
       }
       rafId = requestAnimationFrame(tick);
     };
@@ -224,7 +228,11 @@ export function Unit4CollisionTableLab({ onSwitchLab }: { onSwitchLab: (labId: s
       }
       controlsTab={
         <>
-          <EnergyBarChart title="Kinetic Energy Partition" bars={energyBars} />
+          <EnergyBarChart
+            title="Kinetic Energy Partition"
+            bars={energyBars}
+            maxScale={Math.max(10, simState.kInitial)}
+          />
 
           <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
             <div className="flex items-center justify-between">

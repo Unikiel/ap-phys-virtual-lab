@@ -140,6 +140,10 @@ export function Unit1Kinematics1DLab({ onSwitchLab }: { onSwitchLab: (labId: str
 
   const derived = useMemo(() => computeKinematics1DDerived(simState, params), [simState, params]);
   const isFreeFall = params.mode === 'free-fall';
+  const coordSym = isFreeFall ? 'y' : 'x';
+  const isIdealConstAccel = !simState.landed && !params.dragEnabled && !params.frictionEnabled;
+  const startPos = isFreeFall ? Math.max(0.5, params.x0) : params.x0;
+  const idealAccel = isFreeFall ? -params.gravity : params.ax;
 
   return (
     <LabStudioShell
@@ -196,7 +200,10 @@ export function Unit1Kinematics1DLab({ onSwitchLab }: { onSwitchLab: (labId: str
             </span>
           </span>
           <span className="flex items-center gap-1">
-            <MathFormula latex="\Delta x =" className="text-[var(--text-muted)]" />
+            <MathFormula
+              latex={isFreeFall ? '\\Delta y =' : '\\Delta x ='}
+              className="text-[var(--text-muted)]"
+            />
             <span className="font-mono-num font-semibold text-emerald-400">
               {derived.displacement.toFixed(2)} m
             </span>
@@ -415,39 +422,57 @@ export function Unit1Kinematics1DLab({ onSwitchLab }: { onSwitchLab: (labId: str
         <div className="space-y-3">
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
             <div className="mb-1 text-[11px] font-semibold text-sky-400">
-              {params.dragEnabled || params.frictionEnabled
-                ? 'Non-Uniform Acceleration (Drag / Friction Active)'
-                : 'Topic 1.3 · Velocity–Time Equation'}
+              {isIdealConstAccel
+                ? 'Topic 1.3 · Velocity–Time Equation'
+                : simState.landed
+                  ? 'Motion Complete (Stopped at Boundary)'
+                  : 'Non-Uniform Acceleration (Drag / Friction Active)'}
             </div>
-            {params.dragEnabled || params.frictionEnabled ? (
+            {!isIdealConstAccel ? (
               <MathFormula
                 displayMode
-                latex={`a_{\\text{inst}} = ${derived.accel.toFixed(2)}\\text{ m/s}^2,\\quad v(t) = ${simState.vel.toFixed(2)}\\text{ m/s}`}
+                latex={`a_{${coordSym},\\text{inst}} = ${derived.accel.toFixed(2)}\\text{ m/s}^2,\\quad v_${coordSym}(t) = ${simState.vel.toFixed(2)}\\text{ m/s}`}
               />
             ) : (
               <MathFormula
                 displayMode
-                latex={`v_x = v_{x0} + a_x t = ${params.v0.toFixed(1)} + (${(isFreeFall ? -params.gravity : params.ax).toFixed(2)})(${simState.t.toFixed(2)}) = ${simState.vel.toFixed(2)}\\text{ m/s}`}
+                latex={`v_${coordSym} = v_{${coordSym}0} + a_${coordSym} t = ${params.v0.toFixed(1)} + (${idealAccel.toFixed(2)})(${simState.t.toFixed(2)}) = ${simState.vel.toFixed(2)}\\text{ m/s}`}
               />
             )}
           </div>
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
             <div className="mb-1 text-[11px] font-semibold text-violet-400">
-              Topic 1.3 · Position–Time Equation
+              {isIdealConstAccel
+                ? 'Topic 1.3 · Position–Time Equation'
+                : 'Instantaneous Position & Displacement'}
             </div>
-            <MathFormula
-              displayMode
-              latex={`x = x_0 + v_{x0}t + \\frac{1}{2}a_x t^2 = ${simState.pos.toFixed(2)}\\text{ m}`}
-            />
+            {!isIdealConstAccel ? (
+              <MathFormula
+                displayMode
+                latex={`${coordSym}(t) = ${simState.pos.toFixed(2)}\\text{ m},\\quad \\Delta ${coordSym} = ${derived.displacement.toFixed(2)}\\text{ m}`}
+              />
+            ) : (
+              <MathFormula
+                displayMode
+                latex={`${coordSym} = ${coordSym}_0 + v_{${coordSym}0}t + \\frac{1}{2}a_${coordSym} t^2 = ${startPos.toFixed(1)} + (${params.v0.toFixed(1)})(${simState.t.toFixed(2)}) + \\frac{1}{2}(${idealAccel.toFixed(2)})(${simState.t.toFixed(2)})^2 = ${simState.pos.toFixed(2)}\\text{ m}`}
+              />
+            )}
           </div>
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
             <div className="mb-1 text-[11px] font-semibold text-emerald-400">
               Topic 1.2 · Average Velocity
             </div>
-            <MathFormula
-              displayMode
-              latex={`v_{\\text{avg}} = \\frac{\\Delta x}{\\Delta t} = \\frac{${derived.displacement.toFixed(2)}}{${Math.max(simState.t, 0.01).toFixed(2)}} = ${derived.avgVelocity.toFixed(2)}\\text{ m/s}`}
-            />
+            {simState.t < 1e-4 ? (
+              <MathFormula
+                displayMode
+                latex={`v_{${coordSym},\\text{avg}} = v_{${coordSym}0} = ${params.v0.toFixed(2)}\\text{ m/s}\\quad (t = 0\\text{ s})`}
+              />
+            ) : (
+              <MathFormula
+                displayMode
+                latex={`v_{${coordSym},\\text{avg}} = \\frac{\\Delta ${coordSym}}{\\Delta t} = \\frac{${derived.displacement.toFixed(2)}}{${simState.t.toFixed(2)}} = ${derived.avgVelocity.toFixed(2)}\\text{ m/s}`}
+              />
+            )}
             {derived.terminalSpeed !== null && (
               <MathFormula
                 displayMode

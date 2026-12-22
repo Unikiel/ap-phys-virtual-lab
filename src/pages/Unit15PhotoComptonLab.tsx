@@ -266,6 +266,7 @@ export function Unit15PhotoComptonLab({ onSwitchLab }: { onSwitchLab: (labId: st
           title="Einstein Photoelectric Line Kₘₐₓ(f) = hf − φ"
           xLabel="Frequency f (PHz)"
           yLabel="Max Kinetic Energy (eV)"
+          xRange={[0.3, 1.85]}
           traces={[
             {
               label: 'Kmax',

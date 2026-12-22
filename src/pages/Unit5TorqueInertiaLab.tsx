@@ -92,6 +92,7 @@ export function Unit5TorqueInertiaLab({
       const frameDt = Math.min((now - last) * 0.001, 0.05);
       last = now;
       acc += frameDt * (slowMo ? 0.25 : 1.0);
+      const prevT = stateRef.current.t;
       let curr = stateRef.current;
       const p = paramsRef.current;
       let stepped = false;
@@ -102,7 +103,7 @@ export function Unit5TorqueInertiaLab({
         stepped = true;
       }
 
-      if (stepped) {
+      if (stepped && curr.t !== prevT) {
         stateRef.current = curr;
         setSimState(curr);
         const d = computeTorqueInertiaDerived(curr, p);
@@ -120,16 +121,19 @@ export function Unit5TorqueInertiaLab({
 
   const handleStep = () => {
     setRunning(false);
+    const prevT = stateRef.current.t;
     let curr = stateRef.current;
     const p = paramsRef.current;
     for (let i = 0; i < 4; i++) curr = stepTorqueInertia(curr, p, FIXED_DT);
-    stateRef.current = curr;
-    setSimState(curr);
-    const d = computeTorqueInertiaDerived(curr, p);
-    setSamples((prev) => [
-      ...prev.slice(-359),
-      { t: curr.t, omega: curr.omega, alpha: d.alpha, tauNet: d.tauNet },
-    ]);
+    if (curr.t !== prevT) {
+      stateRef.current = curr;
+      setSimState(curr);
+      const d = computeTorqueInertiaDerived(curr, p);
+      setSamples((prev) => [
+        ...prev.slice(-359),
+        { t: curr.t, omega: curr.omega, alpha: d.alpha, tauNet: d.tauNet },
+      ]);
+    }
   };
 
   const derived = useMemo(() => computeTorqueInertiaDerived(simState, params), [simState, params]);
@@ -462,11 +466,19 @@ export function Unit5TorqueInertiaLab({
               />
               <MathFormula
                 displayMode
-                latex={`a = \\frac{mg}{m + cM} = ${derived.linearAccel.toFixed(2)}\\text{ m/s}^2, \\quad T = m(g - a) = ${derived.tension.toFixed(2)}\\text{ N}`}
+                latex={
+                  params.dampingEnabled
+                    ? `a = \\frac{mg - b\\omega/R}{m + cM} = ${derived.linearAccel.toFixed(2)}\\text{ m/s}^2, \\quad T = m(g - a) = ${derived.tension.toFixed(2)}\\text{ N}`
+                    : `a = \\frac{mg}{m + cM} = ${derived.linearAccel.toFixed(2)}\\text{ m/s}^2, \\quad T = m(g - a) = ${derived.tension.toFixed(2)}\\text{ N}`
+                }
               />
               <MathFormula
                 displayMode
-                latex={`\\tau = RT = ${derived.tauNet.toFixed(2)}\\text{ N}\\cdot\\text{m}`}
+                latex={
+                  params.dampingEnabled
+                    ? `\\sum \\tau = RT - b\\omega = ${derived.tau1.toFixed(2)} ${derived.tau2 < 0 ? '-' : '+'} ${Math.abs(derived.tau2).toFixed(2)} = ${derived.tauNet.toFixed(2)}\\text{ N}\\cdot\\text{m}`
+                    : `\\sum \\tau = RT = ${derived.tauNet.toFixed(2)}\\text{ N}\\cdot\\text{m}`
+                }
               />
             </div>
           )}

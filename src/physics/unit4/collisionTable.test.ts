@@ -82,4 +82,32 @@ describe('Unit 4 Lab 4.2 — 1D & 2D Elastic / Inelastic Collision Table Physics
     expect(d.momentumDriftPercent).toBeLessThan(0.001);
     expect(d.kLostPercent).toBeLessThan(0.01);
   });
+
+  it('freezes cleanly with reachedEdge = true at table bounds while preserving closed-system p and K', () => {
+    const p: CollisionTableParams = {
+      ...DEFAULT_COLLISION_PARAMS,
+      mode: '1d-collision',
+      m1: 2.0,
+      m2: 2.0,
+      v1x0: 6.0,
+      v2x0: 0,
+      restitution: 1.0,
+      frictionEnabled: false,
+    };
+
+    let s = createInitialCollisionState(p);
+    // Run long enough for Puck 2 to reach x = +5.5 m edge after elastic collision
+    for (let i = 0; i < 960; i++) s = stepCollisionTable(s, p, 1 / 240);
+    expect(s.collided).toBe(true);
+    expect(s.reachedEdge).toBe(true);
+
+    const d = computeCollisionDerived(s, p);
+    expect(d.momentumDriftPercent).toBeLessThan(0.001);
+    expect(d.kLostPercent).toBeLessThan(0.01);
+
+    // Subsequent steps remain frozen cleanly
+    const tFrozen = s.t;
+    s = stepCollisionTable(s, p, 1 / 240);
+    expect(s.t).toBe(tFrozen);
+  });
 });

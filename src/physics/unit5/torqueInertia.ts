@@ -87,17 +87,34 @@ export function computeTorqueInertiaDerived(
 
   // Massive Pulley Atwood: m1 hanging mass, m2 pulley mass M, radius R
   const I = shapeFactor * params.m2 * params.pulleyRadius * params.pulleyRadius;
+  const hitFloor = state.dropS >= 2.2 - 1e-6;
+  if (hitFloor) {
+    return {
+      inertiaTotal: I,
+      tau1: 0,
+      tau2: 0,
+      tauNet: 0,
+      alpha: 0,
+      linearAccel: 0,
+      tension: 0,
+      isBalanced: false,
+      shapeFactor,
+    };
+  }
+
+  const tauDamp = params.dampingEnabled ? -0.6 * state.omega : 0;
   const linearAccel =
-    (params.m1 * params.gravity - (params.dampingEnabled ? 0.6 * state.omega / params.pulleyRadius : 0)) /
+    (params.m1 * params.gravity + tauDamp / params.pulleyRadius) /
     (params.m1 + shapeFactor * params.m2);
   const tension = params.m1 * (params.gravity - linearAccel);
   const alpha = linearAccel / params.pulleyRadius;
-  const tauNet = tension * params.pulleyRadius;
+  const tauCable = tension * params.pulleyRadius;
+  const tauNet = tauCable + tauDamp;
 
   return {
     inertiaTotal: I,
-    tau1: tauNet,
-    tau2: 0,
+    tau1: tauCable,
+    tau2: tauDamp,
     tauNet,
     alpha,
     linearAccel,
@@ -123,17 +140,17 @@ export function stepTorqueInertia(
     return { t: state.t + dt, theta: clamped, omega: hitStop ? 0 : wNext, dropS: 0 };
   }
 
-  if (state.dropS >= 2.2) return state;
+  if (state.dropS >= 2.2 - 1e-6) return state;
   const [sNext, wNext] = rk4Step([state.dropS, state.omega], dt, ([, w]) => {
     const d = computeTorqueInertiaDerived({ ...state, omega: w }, params);
     return [w * params.pulleyRadius, d.alpha];
   });
   const clampedS = clamp(sNext, 0, 2.2);
-  const hitFloor = clampedS >= 2.2;
+  const hitFloor = clampedS >= 2.2 - 1e-6;
   return {
     t: state.t + dt,
     theta: -clampedS / params.pulleyRadius,
     omega: hitFloor ? 0 : wNext,
-    dropS: clampedS,
+    dropS: hitFloor ? 2.2 : clampedS,
   };
 }

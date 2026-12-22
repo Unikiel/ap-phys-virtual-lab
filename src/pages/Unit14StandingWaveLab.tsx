@@ -61,8 +61,8 @@ export function Unit14StandingWaveLab({ onSwitchLab }: { onSwitchLab: (labId: st
   // Live time-domain beat trace at center microphone x = 3.0 m
   const beatCurve = useMemo(() => {
     const pts: { x: number; y: number }[] = [];
-    for (let i = 0; i <= 120; i++) {
-      const t = (i / 120) * 3.0;
+    for (let i = 0; i <= 360; i++) {
+      const t = (i / 360) * 2.0;
       pts.push({ x: t, y: evaluateBeatDisplacement(3.0, t, params) });
     }
     return pts;
@@ -268,6 +268,7 @@ export function Unit14StandingWaveLab({ onSwitchLab }: { onSwitchLab: (labId: st
           title="Acoustic Superposition & Beat Envelope"
           xLabel="Time t (s)"
           yLabel="Amplitude"
+          xRange={[0, 2]}
           traces={[
             {
               label: 'y(t)',

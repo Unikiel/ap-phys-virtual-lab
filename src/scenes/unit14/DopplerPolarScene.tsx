@@ -47,7 +47,7 @@ export function DopplerPolarScene({
     for (let i = 0; i <= 84; i++) {
       const u = i / 84;
       const x = -1.2 + u * 1.8;
-      const dy = 0.42 * Math.sin(u * Math.PI * 5 - simTime * 6);
+      const dy = 0.42 * Math.sin(u * Math.PI * 6 - simTime * 6);
       mid.push([x, waveY + dy, 0]);
       if (i % 7 === 0 && Math.abs(dy) > 0.04) {
         mTicks.push([
@@ -63,7 +63,7 @@ export function DopplerPolarScene({
     for (let i = 0; i <= 84; i++) {
       const u = i / 84;
       const x = 0.6 + u * 1.8;
-      const disp = amp * Math.sin(u * Math.PI * 5 - simTime * 6);
+      const disp = amp * Math.sin(u * Math.PI * 6 - simTime * 6);
       const y = waveY + disp * Math.cos(polAngleRad);
       const z = disp * Math.sin(polAngleRad);
       out.push([x, y, z]);

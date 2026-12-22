@@ -64,6 +64,11 @@ export function Unit11OhmBatteryLab({ onSwitchLab }: { onSwitchLab: (labId: stri
     return pts;
   }, [params.emfV, params.internalROhm]);
 
+  const droopXRange = useMemo<[number, number]>(
+    () => [0, Math.max(4, droopCurve[droopCurve.length - 1]?.x ?? 10)],
+    [droopCurve],
+  );
+
   return (
     <LabStudioShell
       lab={lab}
@@ -123,6 +128,10 @@ export function Unit11OhmBatteryLab({ onSwitchLab }: { onSwitchLab: (labId: stri
             <EnergyBarChart
               title="Live Power Breakdown"
               unitLabel="Watts (W)"
+              maxScale={Math.max(
+                20,
+                (params.emfV * params.emfV) / Math.max(params.internalROhm, 0.5),
+              )}
               bars={[
                 { label: 'P_load', latex: 'P_R', value: derived.loadPowerW, color: '#38BDF8' },
                 { label: 'P_int', latex: 'P_r', value: derived.internalPowerW, color: '#FB7185' },
@@ -214,6 +223,7 @@ export function Unit11OhmBatteryLab({ onSwitchLab }: { onSwitchLab: (labId: stri
           title="Real Battery Terminal Voltage Droop ΔV(I)"
           xLabel="Current I (A)"
           yLabel="Terminal Voltage (V)"
+          xRange={droopXRange}
           traces={[
             {
               label: 'V_term',

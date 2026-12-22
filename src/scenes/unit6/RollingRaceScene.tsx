@@ -230,9 +230,9 @@ export function RollingRaceScene({
         minLength={0.35}
         maxLength={1.15}
         color="#FACC15"
-        labelLatex={`\\vec{f}_s = ${derived.inspected.staticFriction.toFixed(1)}\\text{ N}`}
+        labelLatex={`\\vec{f}_s = ${Math.abs(derived.inspected.staticFriction).toFixed(1)}\\text{ N}`}
         labelOffset={[-0.15, 0.16, 0]}
-        visible={showVectors && derived.inspected.staticFriction > 0.05}
+        visible={showVectors && Math.abs(derived.inspected.staticFriction) > 0.05}
         showLabel={showVectorLabels}
       />
     </group>

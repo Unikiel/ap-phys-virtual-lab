@@ -3,6 +3,7 @@ import {
   computeRollingRaceDerived,
   createInitialRollingRaceState,
   DEFAULT_ROLLING_RACE_PARAMS,
+  MAX_PATH_S,
   RAMP_LENGTH,
   stepRollingRace,
 } from './rollingRace';
@@ -44,5 +45,54 @@ describe('Unit 6.1 — Rolling Without Slipping Race Engine', () => {
     expect(d.sphere.rotationalFraction).toBeCloseTo(0.4 / 1.4, 4);
     expect(d.cylinder.rotationalFraction).toBeCloseTo(0.5 / 1.5, 4);
     expect(d.hoop.rotationalFraction).toBeCloseTo(0.5, 4);
+  });
+
+  it('transfers kinetic energy to thermal energy on bumper stop with ~0% energy drift', () => {
+    const params = { ...DEFAULT_ROLLING_RACE_PARAMS, inclineDeg: 25, rollingResistanceEnabled: false };
+    let state = createInitialRollingRaceState();
+    const dt = 1 / 240;
+
+    // Run until all three bodies reach the end bumper
+    for (let i = 0; i < 1600; i++) {
+      state = stepRollingRace(state, params, dt);
+    }
+
+    const d = computeRollingRaceDerived(state, params);
+    expect(state.sphere.s).toBe(MAX_PATH_S);
+    expect(state.cylinder.s).toBe(MAX_PATH_S);
+    expect(state.hoop.s).toBe(MAX_PATH_S);
+    expect(state.sphere.v).toBe(0);
+    expect(state.cylinder.v).toBe(0);
+    expect(state.hoop.v).toBe(0);
+
+    expect(d.sphere.eThermal).toBeCloseTo(d.sphere.eInitial, 6);
+    expect(d.sphere.energyDriftPercent).toBeLessThan(0.001);
+    expect(d.cylinder.energyDriftPercent).toBeLessThan(0.001);
+    expect(d.hoop.energyDriftPercent).toBeLessThan(0.001);
+  });
+
+  it('computes consistent static friction f_s = cMa across ramp and flat runout', () => {
+    const params = {
+      ...DEFAULT_ROLLING_RACE_PARAMS,
+      inclineDeg: 28,
+      rollingResistanceEnabled: true,
+      muRolling: 0.08,
+    };
+    let state = createInitialRollingRaceState();
+    // Advance until sphere is on the flat runout and still moving
+    for (let i = 0; i < 520; i++) {
+      state = stepRollingRace(state, params, 1 / 240);
+    }
+    expect(state.sphere.s).toBeGreaterThan(RAMP_LENGTH);
+    expect(state.sphere.s).toBeLessThan(MAX_PATH_S);
+    expect(state.sphere.v).toBeGreaterThan(0.1);
+
+    const d = computeRollingRaceDerived(state, params);
+    expect(d.sphere.accel).toBeLessThan(0);
+    expect(d.sphere.staticFriction).toBeCloseTo(
+      d.sphere.shapeFactor * params.mass * d.sphere.accel,
+      10,
+    );
+    expect(d.sphere.staticFriction).toBeLessThan(0);
   });
 });

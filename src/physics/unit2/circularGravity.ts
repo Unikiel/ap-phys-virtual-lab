@@ -34,6 +34,9 @@ export interface CircularGravityState {
   loopVx: number;
   loopVy: number;
   eLoopInitial: number;
+  /** Cumulative physical energy lost during inelastic slack-to-taut string snaps (J) */
+  eJerkLoss: number;
+  hadSlackJerk: boolean;
   // Banked curve radial slip state along slope (0 = lane center, + = up-outward, - = down-inward)
   bankSlipS: number;
   bankSlipV: number;
@@ -118,6 +121,8 @@ export function createInitialCircularGravityState(
     loopVx: vBot,
     loopVy: 0,
     eLoopInitial: eLoop0,
+    eJerkLoss: 0,
+    hadSlackJerk: false,
     bankSlipS: 0,
     bankSlipV: 0,
     x: r0,
@@ -260,7 +265,7 @@ export function computeCircularGravityDerived(
     const ref = Math.max(state.eLoopInitial, 1e-4);
     const energyDriftPercent = params.dragEnabled
       ? 0
-      : (Math.abs(eNow - state.eLoopInitial) / ref) * 100;
+      : (Math.abs(eNow + state.eJerkLoss - state.eLoopInitial) / ref) * 100;
 
     const tension = state.isSlack
       ? 0
@@ -419,6 +424,13 @@ export function stepCircularGravity(
       const thCatch = Math.atan2(xNext, -yNext);
       const vTan = vxNext * Math.cos(thCatch) + vyNext * Math.sin(thCatch);
       const wCatch = vTan / R;
+      const yCatch = -R * Math.cos(thCatch);
+      const eBefore =
+        0.5 * params.mass * (vxNext * vxNext + vyNext * vyNext) +
+        params.mass * params.gravity * (yNext + R);
+      const eAfter =
+        0.5 * params.mass * vTan * vTan + params.mass * params.gravity * (yCatch + R);
+      const jerkLoss = Math.max(0, eBefore - eAfter);
       return {
         ...state,
         t: state.t + dt,
@@ -426,9 +438,11 @@ export function stepCircularGravity(
         vOmega: wCatch,
         isSlack: false,
         loopX: R * Math.sin(thCatch),
-        loopY: -R * Math.cos(thCatch),
+        loopY: yCatch,
         loopVx: vTan * Math.cos(thCatch),
         loopVy: vTan * Math.sin(thCatch),
+        eJerkLoss: state.eJerkLoss + jerkLoss,
+        hadSlackJerk: true,
       };
     }
 

@@ -121,8 +121,8 @@ export function PowerHoistScene({
         {/* Motorized Brass Winch Drum mounted 100% flush onto the tilted ramp in power-winch mode */}
         {isWinch && (
           <group position={[winchLocalS - trackCenterS, winchDrumNormal, 0]}>
-            {/* True Z-axle clockwise spin winding cable onto bottom tangent */}
-            <group rotation={[0, 0, -state.x / drumRadius]}>
+            {/* True Z-axle counter-clockwise spin winding cable IN onto bottom tangent */}
+            <group rotation={[0, 0, state.x / drumRadius]}>
               <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
                 <cylinderGeometry args={[drumRadius, drumRadius, 0.36, 32]} />
                 <meshStandardMaterial color="#F59E0B" metalness={0.78} roughness={0.24} />

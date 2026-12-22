@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeBernoulliDerived,
   DEFAULT_BERNOULLI_PARAMS,
+  VAPOR_PRESSURE_KPA,
 } from './bernoulliFlow';
 
 describe('Unit 8.2 — Continuity, Venturi & Torricelli Flow Engine', () => {
@@ -23,6 +24,31 @@ describe('Unit 8.2 — Continuity, Venturi & Torricelli Flow Engine', () => {
     expect(d.deltaPKPa).toBeCloseTo(6.0, 4);
     expect(d.p2KPa).toBeCloseTo(124.0, 4);
     expect(d.piezoH2).toBeLessThan(d.piezoH1);
+  });
+
+  it('clamps absolute Venturi throat pressure at water vapor pressure (2.3 kPa) and flags cavitation risk', () => {
+    const params = {
+      ...DEFAULT_BERNOULLI_PARAMS,
+      mode: 'venturi' as const,
+      inletArea: 0.75,
+      throatArea: 0.14,
+      inletSpeed: 3.4,
+      inletPressureKPa: 112,
+      fluidDensity: 1400,
+    };
+    const d = computeBernoulliDerived(params);
+
+    expect(d.p2KPa).toBe(VAPOR_PRESSURE_KPA);
+    expect(d.p2KPa).toBeGreaterThan(0);
+    expect(d.cavitationRisk).toBe(true);
+    expect(d.piezoH2).toBe(0);
+  });
+
+  it('keeps Venturi piezometer head independent of Torricelli gravity slider', () => {
+    const dEarth = computeBernoulliDerived({ ...DEFAULT_BERNOULLI_PARAMS, gravity: 9.81 });
+    const dMoon = computeBernoulliDerived({ ...DEFAULT_BERNOULLI_PARAMS, gravity: 1.62 });
+    expect(dMoon.piezoH1).toBeCloseTo(dEarth.piezoH1, 6);
+    expect(dMoon.piezoH2).toBeCloseTo(dEarth.piezoH2, 6);
   });
 
   it('reproduces Torricelli efflux v = sqrt(2gh) and maximizes range R = H at h = H/2', () => {

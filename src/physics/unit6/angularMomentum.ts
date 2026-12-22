@@ -30,6 +30,7 @@ export interface AngularMomentumState {
   vz: number;
   lOrbitInitial: number;
   eOrbitInitial: number;
+  impactedStar?: boolean;
   trail: [number, number][];
 }
 
@@ -54,6 +55,7 @@ export interface AngularMomentumDerived {
 }
 
 export const TURNTABLE_DISK_RADIUS = 1.45;
+export const KEPLER_MIN_R = 0.54; // star radius (0.38) + satellite radius (0.16)
 const SATELLITE_MASS = 1.0;
 
 export const DEFAULT_ANGULAR_MOMENTUM_PARAMS: AngularMomentumParams = {
@@ -102,6 +104,7 @@ export function createInitialAngularMomentumState(
     vz,
     lOrbitInitial: lOrbit0,
     eOrbitInitial: eOrbit0,
+    impactedStar: false,
     trail: [[x, z]],
   };
 }
@@ -119,7 +122,7 @@ export function computeAngularMomentumDerived(
       ? (Math.abs(state.L - state.lInitial) / Math.abs(state.lInitial)) * 100
       : 0;
 
-  const r = Math.max(0.35, Math.hypot(state.x, state.z));
+  const r = Math.max(KEPLER_MIN_R, Math.hypot(state.x, state.z));
   const speed = Math.hypot(state.vx, state.vz);
   const vCircular = Math.sqrt(params.centralMu / params.orbitR0);
   const lOrbit = SATELLITE_MASS * (state.z * state.vx - state.x * state.vz);
@@ -176,17 +179,39 @@ export function stepAngularMomentum(
     };
   }
 
-  // Kepler Orbit RK4 in XZ plane
+  // Kepler Orbit RK4 in XZ plane — stop cleanly on stellar surface contact (r <= KEPLER_MIN_R)
+  if (state.impactedStar || Math.hypot(state.x, state.z) <= KEPLER_MIN_R) {
+    return state;
+  }
+
+  const minRSq = KEPLER_MIN_R * KEPLER_MIN_R;
   const [xNext, zNext, vxNext, vzNext] = rk4Step(
     [state.x, state.z, state.vx, state.vz],
     dt,
     ([x, z, vx, vz]) => {
-      const rSq = Math.max(0.25, x * x + z * z);
+      const rSq = Math.max(minRSq, x * x + z * z);
       const r = Math.sqrt(rSq);
       const aMag = -params.centralMu / (rSq * r);
       return [vx, vz, aMag * x, aMag * z];
     },
   );
+
+  const rNext = Math.hypot(xNext, zNext);
+  if (rNext <= KEPLER_MIN_R) {
+    const scale = rNext > 1e-6 ? KEPLER_MIN_R / rNext : 0;
+    const impactX = rNext > 1e-6 ? xNext * scale : KEPLER_MIN_R;
+    const impactZ = rNext > 1e-6 ? zNext * scale : 0;
+    return {
+      ...state,
+      t: state.t + dt,
+      x: impactX,
+      z: impactZ,
+      vx: 0,
+      vz: 0,
+      impactedStar: true,
+      trail: [...state.trail.slice(-260), [impactX, impactZ]],
+    };
+  }
 
   // Append trail point every ~0.08 m moved so orbit curve stays crisp without clutter
   const lastPt = state.trail[state.trail.length - 1];
@@ -202,6 +227,7 @@ export function stepAngularMomentum(
     z: zNext,
     vx: vxNext,
     vz: vzNext,
+    impactedStar: false,
     trail,
   };
 }
